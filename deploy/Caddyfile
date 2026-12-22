@@ -1,0 +1,3 @@
+{$KD_DOMAIN} {
+	reverse_proxy kindle-dash:8080
+}

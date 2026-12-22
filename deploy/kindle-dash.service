@@ -1,0 +1,17 @@
+# systemd user service for Linux and Raspberry Pi. Expects the project in ~/kindle-dash.
+#   mkdir -p ~/.config/systemd/user && cp deploy/kindle-dash.service ~/.config/systemd/user/
+#   systemctl --user enable --now kindle-dash
+#   sudo loginctl enable-linger "$USER"     # keep it running while you are logged out
+[Unit]
+Description=Kindle Dash
+
+[Service]
+WorkingDirectory=%h/kindle-dash
+# Optional settings such as KD_TOKEN=...
+EnvironmentFile=-%h/kindle-dash/.env
+ExecStart=/bin/sh %h/kindle-dash/start.sh
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

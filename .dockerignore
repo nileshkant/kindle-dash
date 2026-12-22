@@ -1,0 +1,15 @@
+.git
+.github
+.venv
+.env
+cache
+photos
+config.json*
+*.corrupt-*.json
+preview_out
+docs
+tests
+tools
+deploy
+**/__pycache__
+*.log

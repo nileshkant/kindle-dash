@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kindle Dash">
+<title>Kindle Dash</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='5' y='2' width='22' height='28' rx='4' fill='%23222'/><rect x='8' y='5' width='16' height='20' fill='%23eee'/><path d='M16 9v6l4 3' stroke='%23222' stroke-width='2.4' fill='none' stroke-linecap='round'/></svg>">
+<style>
+:root{--bg:#eceeed;--card:#fff;--sunk:#f4f5f5;--ink:#16181a;--soft:#5b6166;--line:#d9dcdc;--fill:#16181a;--on-fill:#fff;--good:#1a7f4b;--bad:#b3261e;--warn:#8a5a00;--r:14px;--bezel:#26282a}
+@media (prefers-color-scheme:dark){:root{--bg:#121415;--card:#1c1f21;--sunk:#24282a;--ink:#eceeee;--soft:#a0a7ab;--line:#33383b;--fill:#eceeee;--on-fill:#16181a;--good:#5fd39a;--bad:#ff8f86;--warn:#eebd62;--bezel:#050606}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+h1,h2,h3,p{margin:0}
+h2{font-size:19px;line-height:1.25}
+.hint{color:var(--soft);font-size:14.5px}
+.app{display:grid;grid-template-columns:minmax(300px,390px) minmax(0,680px);gap:36px;justify-content:center;padding:28px 28px 60px}
+.side{position:sticky;top:28px;align-self:start;display:grid;gap:14px}
+.stage{display:grid;gap:12px}
+.brand{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.brand h1{font-size:21px;letter-spacing:-.01em}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--soft);margin-right:7px}
+.dot.on{background:var(--good)}.dot.err{background:var(--bad)}.dot.stale{background:var(--warn)}
+.bezel{background:var(--bezel);border-radius:22px;padding:20px 18px 38px;margin:auto;width:100%}
+.bezel img{display:block;width:100%;aspect-ratio:1072/1448;background:#fff;border-radius:3px;transition:opacity .15s}
+.bezel.land img{aspect-ratio:1448/1072}
+.bezel img.busy{opacity:.55}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.bar>.grow{flex:1;min-width:0}
+nav{display:flex;gap:4px;background:var(--card);border-radius:var(--r);padding:5px;margin-bottom:18px;position:sticky;top:12px;z-index:5;border:1px solid var(--line)}
+nav a{flex:1;text-align:center;padding:9px 4px;border-radius:10px;color:var(--soft);text-decoration:none;font-weight:600;font-size:15px}
+nav a[aria-current]{background:var(--fill);color:var(--on-fill)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px;margin-bottom:16px;display:grid;gap:14px}
+.card>header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 14px;font-weight:600;font-size:15px;min-height:42px;white-space:nowrap}
+.btn:hover{border-color:var(--soft)}
+.btn.main{background:var(--fill);color:var(--on-fill);border-color:var(--fill)}
+.btn.small{min-height:36px;padding:6px 11px;font-size:14px}
+.btn.quiet{border-color:transparent;background:transparent;color:var(--soft)}
+.btn.quiet:hover{color:var(--ink);background:var(--sunk)}
+.btn:disabled{opacity:.45;cursor:default}
+.icon{border:0;background:transparent;width:38px;height:38px;border-radius:9px;color:var(--soft);font-size:18px;line-height:1;flex:none}
+.icon:hover{background:var(--sunk);color:var(--ink)}
+:focus-visible{outline:2.5px solid #3b82f6;outline-offset:2px}
+#panel a{color:inherit;font-weight:600}
+input[type=range]{width:100%;margin:0;height:28px;accent-color:var(--ink)}
+input[type=text],input[type=url],input[type=password],input[type=time],input[type=date],input[type=number],select,textarea{width:100%;border:1px solid var(--line);background:var(--sunk);border-radius:10px;padding:9px 12px;min-height:42px;font-size:16px}
+textarea{resize:vertical;min-height:88px;display:block}
+select{appearance:none;-webkit-appearance:none;padding-right:30px;background-image:linear-gradient(45deg,transparent 50%,var(--soft) 50%),linear-gradient(135deg,var(--soft) 50%,transparent 50%);background-size:6px 6px;background-position:calc(100% - 17px) 55%,calc(100% - 11px) 55%;background-repeat:no-repeat}
+select.auto,input.auto{width:auto}
+label.field{display:grid;gap:5px;font-size:14.5px;color:var(--soft)}
+label.field>*{color:var(--ink)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.row{display:flex;align-items:center;gap:10px;min-height:46px;border-top:1px solid var(--line);padding:5px 0}
+.rows>.row:first-child{border-top:0}
+.row .grow{flex:1;min-width:0}
+.row .name{overflow-wrap:anywhere}
+.row.done .name{color:var(--soft);text-decoration:line-through}
+.row.drag{background:var(--sunk);border-radius:10px;opacity:.85}
+.row.off{color:var(--soft)}
+.handle{touch-action:none;cursor:grab;color:var(--soft);padding:9px 6px;border:0;background:none;font-size:17px;line-height:1}
+.edit{border:0!important;background:transparent!important;padding:6px 0!important;min-height:36px!important;resize:none;overflow:hidden;field-sizing:content}
+.when{position:relative;width:38px;height:38px;flex:none}
+.when svg{position:absolute;inset:9px;width:20px;height:20px;pointer-events:none;stroke:var(--soft);fill:none;stroke-width:1.8;stroke-linecap:round}
+.when input{position:absolute;inset:0;width:38px;min-height:38px;padding:0;opacity:0;cursor:pointer}
+.when:focus-within{outline:2.5px solid #3b82f6;border-radius:9px}
+.check{appearance:none;-webkit-appearance:none;width:25px;height:25px;border:2px solid var(--soft);border-radius:7px;flex:none;margin:0;cursor:pointer;display:grid;place-items:center}
+.check:checked{background:var(--fill);border-color:var(--fill)}
+.check:checked::after{content:"";width:6px;height:12px;border:solid var(--on-fill);border-width:0 2.6px 2.6px 0;transform:rotate(42deg) translate(-1px,-1px)}
+.switch{display:flex;align-items:center;justify-content:space-between;gap:14px;cursor:pointer}
+.switch input{appearance:none;-webkit-appearance:none;width:46px;height:27px;border-radius:14px;background:var(--line);position:relative;margin:0;flex:none;transition:background .15s;cursor:pointer}
+.switch input::after{content:"";position:absolute;width:21px;height:21px;border-radius:50%;background:#fff;top:3px;left:3px;transition:transform .15s}
+.switch input:checked{background:var(--good)}
+.switch input:checked::after{transform:translateX(19px)}
+.seg{display:flex;background:var(--sunk);border-radius:11px;padding:4px;gap:3px;flex-wrap:wrap}
+.seg button{flex:1;border:0;background:transparent;padding:8px 10px;border-radius:8px;font-weight:600;font-size:15px;color:var(--soft);white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px #0002}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:20px;padding:6px 13px;font-size:14.5px;min-height:36px}
+.chip[aria-pressed=true]{background:var(--fill);color:var(--on-fill);border-color:var(--fill)}
+.part{border-top:1px solid var(--line);padding-top:14px;display:grid;gap:10px}
+.part:first-child{border-top:0;padding-top:0}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:12px}
+.thumb{border:2px solid var(--line);border-radius:12px;padding:6px;background:var(--card);font-size:14px;color:var(--soft)}
+.thumb img{width:100%;aspect-ratio:1072/1448;object-fit:cover;display:block;border-radius:6px;margin-bottom:5px;background:var(--sunk)}
+.thumb[aria-pressed=true]{border-color:var(--ink);color:var(--ink);font-weight:600}
+.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.shots figure{margin:0;display:grid;gap:6px;position:relative}
+.shots img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:10px;background:var(--sunk);filter:grayscale(1)}
+.shots .icon{position:absolute;top:6px;right:6px;background:#000a;color:#fff}
+.drop{border:2px dashed var(--line);border-radius:var(--r);padding:26px 16px;text-align:center;display:grid;gap:10px;justify-items:center}
+.drop.over{border-color:var(--ink);background:var(--sunk)}
+.state{font-size:14px;color:var(--soft)}
+.state.error{color:var(--bad)}.state.stale{color:var(--warn)}
+.qr{width:168px;height:168px;image-rendering:pixelated;border-radius:8px;background:#fff}
+code{background:var(--sunk);border-radius:6px;padding:2px 6px;font-size:14px;overflow-wrap:anywhere}
+#toast{position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--fill);color:var(--on-fill);padding:11px 18px;border-radius:12px;opacity:0;pointer-events:none;transition:.18s;z-index:20;max-width:min(520px,calc(100vw - 32px));font-weight:500}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#toast.bad{background:var(--bad);color:var(--card)}
+#lost{display:none;background:var(--bad);color:var(--card);padding:10px 16px;text-align:center;font-weight:600}
+.lost #lost{display:block}
+@media (max-width:860px){
+ .app{grid-template-columns:minmax(0,1fr);gap:18px;padding:16px 14px calc(96px + env(safe-area-inset-bottom))}
+ .side{position:static}
+ .bezel{width:min(250px,68vw);padding:13px 12px 25px;border-radius:16px}
+ .bezel.land{width:min(330px,88vw)}
+ body:not([data-tab=screens]) .stage{display:none}
+ .row.screen{flex-wrap:wrap;padding:10px 0}
+ .row.screen>.grow{flex:1 1 60%}
+ .row.screen>.btn,.row.screen>select{order:2}
+ .row.screen>.shift{margin-left:auto}
+ nav{position:fixed;inset:auto 0 0 0;margin:0;border-radius:0;border-width:1px 0 0;padding:6px 8px calc(6px + env(safe-area-inset-bottom));z-index:10}
+ nav a{font-size:14px}
+ #toast{bottom:calc(84px + env(safe-area-inset-bottom))}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body data-tab="today">
+<div id="lost" role="alert">Lost contact with the server. Trying again…</div>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><h1>Kindle Dash</h1><span class="hint" id="online"></span></div>
+    <div class="stage">
+      <div class="bezel" id="bezel"><img id="screen" alt="What the Kindle is showing"></div>
+      <div class="bar" id="stagebar"></div>
+    </div>
+  </aside>
+  <main>
+    <nav aria-label="Sections" id="nav"></nav>
+    <div id="panel"></div>
+  </main>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+"use strict";
+const NAMES={dashboard:"Dashboard",clock:"Clock",weather:"Weather",agenda:"Agenda",todos:"To-do",habits:"Habits",focus:"Focus timer",stocks:"Markets",news:"News",daily:"Quote of the day",note:"Note",world:"World & countdowns",photo:"Photo"};
+const WIDGETS={weather:"Weather",agenda:"Agenda",todos:"To-do",habits:"Habits",stocks:"Markets",news:"Headlines",note:"Note"};
+const NEEDS={agenda:"Add a calendar in Sources",habits:"Add a habit in Today",news:"Add a feed in Sources",note:"Write a note in Today",world:"Add a city or date in Sources",stocks:"Add a symbol in Sources"};
+const FEEDS=[["BBC World","https://feeds.bbci.co.uk/news/world/rss.xml"],["The Hindu","https://www.thehindu.com/news/national/feeder/default.rss"],["The Guardian","https://www.theguardian.com/world/rss"],["Hacker News","https://hnrss.org/frontpage"],["Ars Technica","https://feeds.arstechnica.com/arstechnica/index"],["NASA","https://www.nasa.gov/feed/"]];
+const TABS=[["today","Today"],["screens","Screens"],["sources","Sources"],["photos","Photos"],["device","Kindle"]];
+const TIMES=[[30,"30 seconds"],[60,"1 minute"],[120,"2 minutes"],[300,"5 minutes"],[600,"10 minutes"],[900,"15 minutes"],[1800,"30 minutes"],[3600,"1 hour"],[21600,"6 hours"]];
+let S=null, tab="today", stage={kind:"live",screen:"",land:false,dark:null}, dragging=false;
+const $=id=>document.getElementById(id);
+
+// Small element builder. Text always goes in as text, never as HTML.
+function h(tag,props,...kids){
+  const [name,...cls]=tag.split("."), el=document.createElement(name||"div");
+  if(cls.length) el.className=cls.join(" ");
+  for(const [k,v] of Object.entries(props||{})){
+    if(v==null||v===false) continue;
+    if(k.startsWith("on")) el.addEventListener(k.slice(2),v);
+    else if(k==="value"||k==="checked") el[k]=v;
+    else el.setAttribute(k,v===true?"":v);
+  }
+  for(const kid of kids.flat(9)) if(kid!=null&&kid!==false) el.append(kid);
+  return el;
+}
+function toast(msg,bad){const t=$("toast");t.textContent=msg;t.className="show"+(bad?" bad":"");clearTimeout(toast.t);toast.t=setTimeout(()=>t.className=bad?"bad":"",bad?5200:1900)}
+async function api(path,body,method){
+  let r;
+  try{r=await fetch(path,{method:method||(body===undefined?"GET":"POST"),headers:body===undefined?{}:{"Content-Type":"application/json"},body:body===undefined?undefined:JSON.stringify(body)})}
+  catch(e){throw new Error("The server did not answer")}
+  const data=await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(data.error||"The server answered with an error ("+r.status+")");
+  return data;
+}
+async function run(work,done){
+  try{const r=await work();if(done)toast(typeof done==="function"?done(r):done);await load(true);return r}
+  catch(e){toast(e.message,true)}
+}
+const save=(patch,msg="Saved")=>run(async()=>{
+  const r=await api("/api/config",patch);
+  if(r.warnings.length) throw new Error(r.warnings.join(" "));
+  if(r.rejected.length) throw new Error("Not saved, that value is not allowed: "+r.rejected.join(", "));
+},msg);
+const push=screen=>run(()=>api("/api/push",{screen}),r=>r.devices?`${screen?NAMES[screen]:"The current screen"} is on its way to the Kindle`:"No Kindle has connected yet");
+
+function ago(ts){const s=Date.now()/1000-ts;return s<90?"just now":s<5400?Math.round(s/60)+" min ago":s<129600?Math.round(s/3600)+" h ago":Math.round(s/86400)+" days ago"}
+function sw(label,key,hint){return h("label.switch",{},h("span",{},label,hint&&h("div.hint",{},hint)),h("input",{type:"checkbox",role:"switch",checked:S.config[key],onchange:e=>save({[key]:e.target.checked})}))}
+function field(label,control){return h("label.field",{},label,control)}
+function pick(key,opts,num){const cur=String(S.config[key]);const list=opts.some(o=>String(o[0])===cur)?opts:[...opts,[cur,cur]];return h("select",{onchange:e=>save({[key]:num?+e.target.value:e.target.value})},list.map(([v,t])=>h("option",{value:v,selected:String(v)===cur},t)))}
+function seg(cur,opts,on){return h("div.seg",{role:"group"},opts.map(([v,t])=>h("button",{type:"button","aria-pressed":String(v===cur),onclick:()=>on(v)},t)))}
+function text(key,props={}){return h("input",{type:"text",value:S.config[key],onchange:e=>save({[key]:e.target.value}),...props})}
+function time(key){return h("input",{type:"time",value:S.config[key],onchange:e=>e.target.value&&save({[key]:e.target.value})})}
+function card(title,right,...kids){return h("section.card",{},h("header",{},h("h2",{},title),right),kids)}
+function adder(placeholder,button,on,props={}){
+  const input=h("input.grow",{type:"text",placeholder,"aria-label":placeholder,enterkeyhint:"done",autocapitalize:"sentences",...props});
+  return h("form.bar",{onsubmit:async e=>{e.preventDefault();const v=input.value.trim();if(!v)return;input.value="";const ok=await on(v);const now=refocus(placeholder)||input;if(ok===undefined)now.value=v}},input,h("button.btn.main",{},button));
+}
+function refocus(label){const el=[...document.querySelectorAll("#panel input")].find(i=>i.getAttribute("aria-label")===label);if(el)el.focus();return el}
+function status(kind,id){const r=S.status.find(r=>r.kind===kind&&(id==null||r.id===id));if(!r)return null;
+  const msg=r.state==="ok"?r.detail:r.state==="loading"?"Loading…":r.state==="stale"?`Showing older data: ${r.detail}`:`Not working: ${r.detail}`;
+  return h("div.state."+r.state,{},msg)}
+const del=(path,what)=>h("button.icon",{type:"button","aria-label":"Remove "+what,title:"Remove",onclick:()=>run(()=>api(path,{},"DELETE"),"Removed")},"✕");
+
+function calendarIcon(){const t=document.createElement("template");t.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="4" width="16" height="14" rx="3"/><path d="M2 8.5h16M6.5 2v4M13.5 2v4"/></svg>';return t.content.firstChild}
+// Editable text that wraps instead of being cut off. Enter saves.
+function line(value,label,max,on){
+  const fit=()=>{if(!CSS.supports("field-sizing","content")){el.style.height="auto";el.style.height=el.scrollHeight+"px"}};
+  const el=h("textarea.grow.name.edit",{rows:1,value,"aria-label":label,maxlength:max,oninput:fit,onkeydown:e=>{if(e.key==="Enter"){e.preventDefault();el.blur()}},onchange:()=>{const v=el.value.trim();v?on(v):el.value=value}});
+  requestAnimationFrame(fit);return el;
+}
+
+/* ---------- today ---------- */
+const views={};
+views.today=()=>{
+  const c=S.config, today=S.today;
+  const todos=[...c.todos].sort((a,b)=>a.done-b.done);
+  const soon=t=>{if(!t.due||t.done)return null;const late=t.due<today;return h("span.state"+(late?".error":""),{},late?"Overdue":t.due===today?"Today":new Date(t.due+"T12:00").toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short"}))};
+  const f=S.focus, mins=Math.ceil(f.remaining/60);
+  return [
+    card("To-do",h("span.hint",{},c.todos.filter(t=>!t.done).length+" left"),
+      adder("Add a task","Add",v=>run(()=>api("/api/todos",{text:v}),r=>r.todo.due?`Added, due ${new Date(r.todo.due+"T12:00").toLocaleDateString(undefined,{weekday:"long"})}`:"Added")),
+      h("p.hint",{},"Try “Call mom tomorrow” or “Pay rent friday !”. The ! marks it important."),
+      todos.length?h("div.rows",{},todos.map(t=>h("div.row"+(t.done?".done":""),{},
+        h("input.check",{type:"checkbox",checked:t.done,"aria-label":"Done: "+t.text,onchange:()=>run(()=>api(`/api/todos/${t.id}/toggle`,{}))}),
+        line(t.text,"Task: "+t.text,200,v=>run(()=>api("/api/todos/"+t.id,{text:v},"PATCH"),"Saved")),
+        soon(t),
+        h("button.icon",{type:"button","aria-pressed":String(t.priority==="high"),"aria-label":"Important",title:"Important",style:t.priority==="high"?"color:var(--ink);font-weight:900":"opacity:.45",onclick:()=>run(()=>api("/api/todos/"+t.id,{priority:t.priority==="high"?"normal":"high"},"PATCH"))},"!"),
+        h("span.when",{},calendarIcon(),h("input",{type:"date",value:t.due,"aria-label":"Due date for "+t.text,title:"Due date",onclick:e=>{try{e.target.showPicker()}catch(_){}},onchange:e=>run(()=>api("/api/todos/"+t.id,{due:e.target.value},"PATCH"),"Saved")})),
+        del("/api/todos/"+t.id,t.text)))):null,
+      c.todos.some(t=>t.done)?h("div",{},h("button.btn.small",{type:"button",onclick:()=>run(()=>api("/api/todos/clear-done",{}),r=>`Cleared ${r.removed}`)},"Clear finished")):null),
+    card("Note",h("button.btn.small",{type:"button",disabled:!c.note_text,onclick:()=>push("note")},"Show on Kindle"),
+      text("note_title",{placeholder:"Title, for example “For Asha”","aria-label":"Note title",maxlength:60}),
+      h("textarea",{placeholder:"Dinner is in the fridge…","aria-label":"Note",maxlength:2000,value:c.note_text,onchange:e=>save({note_text:e.target.value})})),
+    card("Habits",null,
+      adder("Add a habit","Add",v=>run(()=>api("/api/items/habits",{text:v}),"Added")),
+      c.habits.length?h("div.rows",{},c.habits.map(x=>h("div.row",{},
+        h("input.check",{type:"checkbox",checked:x.log.includes(today),"aria-label":"Done today: "+x.text,onchange:()=>run(()=>api(`/api/habits/${x.id}/toggle`,{}))}),
+        line(x.text,"Habit: "+x.text,60,v=>run(()=>api("/api/items/habits/"+x.id,{text:v},"PATCH"),"Saved")),
+        h("span.hint",{},x.log.length+(x.log.length===1?" day":" days")),del("/api/items/habits/"+x.id,x.text)))):h("p.hint",{},"Tick them here or on the Kindle to build a streak.")),
+    card("Focus timer",h("button.btn.small",{type:"button",onclick:()=>push("focus")},"Show on Kindle"),
+      h("div.bar",{},h("div.grow",{},h("strong",{},{work:"Focus",break:"Short break",long:"Long break"}[f.phase]),h("div.hint",{},f.running?`${mins} min left, round ${f.round} of ${c.focus_rounds}`:`${mins} min, round ${f.round} of ${c.focus_rounds}`)),
+        h("button.btn.main",{type:"button",onclick:()=>run(()=>api("/api/action",{action:"focus:toggle"}))},f.running?"Pause":"Start"),
+        h("button.btn",{type:"button",onclick:()=>run(()=>api("/api/action",{action:"focus:reset"}))},"Reset")),
+      h("div.two",{},[["focus_work","Focus, minutes"],["focus_break","Break, minutes"],["focus_long_break","Long break, minutes"],["focus_rounds","Rounds"]].map(([k,l])=>field(l,h("input",{type:"number",min:1,value:c[k],inputmode:"numeric",onchange:e=>save({[k]:+e.target.value})}))))),
+  ];
+};
+
+/* ---------- screens ---------- */
+function sortable(list,on){
+  list.addEventListener("pointerdown",e=>{
+    const grip=e.target.closest(".handle");if(!grip)return;
+    e.preventDefault();const row=grip.closest(".row");row.classList.add("drag");dragging=true;let moved=false;
+    const move=ev=>{for(const other of list.children){if(other===row)continue;const b=other.getBoundingClientRect(),mid=b.top+b.height/2;
+      if(ev.clientY>b.top&&ev.clientY<b.bottom){const after=ev.clientY>mid;const ref=after?other.nextSibling:other;if(ref!==row&&ref!==row.nextSibling){list.insertBefore(row,ref);moved=true}break}}};
+    const up=()=>{for(const [k,f] of [["pointermove",move],["pointerup",up],["pointercancel",up]])removeEventListener(k,f);row.classList.remove("drag");dragging=false;if(moved)on([...list.children].map(r=>r.dataset.id))};
+    addEventListener("pointermove",move);addEventListener("pointerup",up);addEventListener("pointercancel",up);
+  });
+  list.addEventListener("keydown",e=>{
+    const grip=e.target.closest(".handle");if(!grip||!["ArrowUp","ArrowDown"].includes(e.key))return;e.preventDefault();
+    const row=grip.closest(".row");if(e.key==="ArrowUp"&&row.previousSibling)list.insertBefore(row,row.previousSibling);else if(e.key==="ArrowDown"&&row.nextSibling)list.insertBefore(row.nextSibling,row);grip.focus();
+    clearTimeout(list.t);list.t=setTimeout(()=>on([...list.children].map(r=>r.dataset.id)),700);
+  });
+  return list;
+}
+views.screens=()=>{
+  const c=S.config, kind=c.mode==="auto"||c.mode==="smart"?c.mode:"one", off=S.options.screens.filter(s=>!c.playlist.includes(s));
+  const look=s=>h("button.btn.quiet.small",{type:"button",onclick:()=>showPreview(s),"aria-label":"Preview "+NAMES[s]},"Preview");
+  const send=s=>h("button.btn.small",{type:"button",onclick:()=>push(s),"aria-label":"Show "+NAMES[s]+" on the Kindle now"},"Show now");
+  const warn=s=>S.empty.includes(s)?h("div.hint",{},NEEDS[s]||"Nothing to show yet"):null;
+  const chips=(all,names,on,toggle)=>h("div.chips",{},all.map(s=>h("button.chip",{type:"button","aria-pressed":String(on.includes(s)),onclick:()=>toggle(on.includes(s)?on.filter(x=>x!==s):[...on,s])},names[s])));
+  return [
+    card("What the Kindle shows",null,
+      seg(kind,[["auto","Rotate"],["smart","By time of day"],["one","One screen"]],v=>v==="one"?save({mode:c.playlist[0]}):save({mode:v})),
+      kind==="one"?field("Always show",h("select",{onchange:e=>save({mode:e.target.value})},S.options.screens.map(s=>h("option",{value:s,selected:s===c.mode},NAMES[s])))):null,
+      h("p.hint",{},{auto:"Steps through the list below.",smart:"Uses a different set of screens for each part of the day.",one:"Stays put. Swiping on the Kindle still works; it returns here after two minutes."}[kind])),
+    kind==="smart"?card("Parts of the day",h("button.btn.small",{type:"button",disabled:c.dayparts.length>=8,onclick:()=>save({dayparts:[...c.dayparts,{name:"New",start:"12:00",screens:["dashboard"]}]},"Added")},"Add"),
+      h("div",{style:"display:grid;gap:16px"},c.dayparts.map((p,i)=>{const put=x=>save({dayparts:c.dayparts.map((q,j)=>j===i?{...q,...x}:q)});return h("div.part",{},
+        h("div.bar",{},h("input.grow",{type:"text",value:p.name,"aria-label":"Name",maxlength:20,onchange:e=>put({name:e.target.value})}),h("span.hint",{},"from"),h("input.auto",{type:"time",value:p.start,"aria-label":"Starts at",onchange:e=>e.target.value&&put({start:e.target.value})}),
+          c.dayparts.length>1?h("button.icon",{type:"button","aria-label":"Remove "+p.name,onclick:()=>save({dayparts:c.dayparts.filter((_,j)=>j!==i)},"Removed")},"✕"):null),
+        chips(S.options.screens,NAMES,p.screens,v=>v.length?put({screens:v}):toast("Keep at least one screen",true)))}))):null,
+    card(kind==="auto"?"Rotation":"Screens",h("span.hint",{},"Drag to reorder"),
+      sortable(h("div.rows",{},c.playlist.map(s=>h("div.row.screen",{"data-id":s},
+        h("button.handle",{type:"button","aria-label":`Move ${NAMES[s]}. Use the arrow keys`},"⠿"),
+        h("div.grow",{},NAMES[s],warn(s)),look(s),
+        h("select.auto.shift",{"aria-label":"How long "+NAMES[s]+" stays",onchange:e=>{const d={...c.durations};+e.target.value?d[s]=+e.target.value:delete d[s];save({durations:d})}},
+          h("option",{value:0,selected:!c.durations[s]},"Default"),TIMES.concat(c.durations[s]&&!TIMES.some(t=>t[0]===c.durations[s])?[[c.durations[s],c.durations[s]+" s"]]:[]).map(([v,t])=>h("option",{value:v,selected:v===c.durations[s]},t))),
+        send(s),
+        c.playlist.length>1?h("button.icon",{type:"button","aria-label":"Take "+NAMES[s]+" out of the rotation",onclick:()=>save({playlist:c.playlist.filter(x=>x!==s)},"Removed")},"✕"):null))),
+        order=>save({playlist:order},"Order saved")),
+      off.length?h("div",{style:"display:grid;gap:8px"},h("div.hint",{},"Not in the rotation"),h("div.rows",{},off.map(s=>h("div.row.off.screen",{},h("div.grow",{},NAMES[s],warn(s)),look(s),send(s),h("button.btn.small",{type:"button",onclick:()=>save({playlist:[...c.playlist,s]},"Added")},"Add"))))):null,
+      field("Default time per screen",pick("refresh_seconds",TIMES,true)),
+      sw("Skip screens with nothing to show","skip_empty")),
+    card("Dashboard sections",null,h("p.hint",{},"Shown in the order you switch them on. Fewer sections leave more room for each."),
+      chips(S.options.widgets,WIDGETS,c.dashboard_widgets,v=>save({dashboard_widgets:v}))),
+    card("Clock face",null,h("div.thumbs",{},S.options.clock_styles.map(s=>h("button.thumb",{type:"button","aria-pressed":String(s===c.clock_style),onclick:()=>save({clock_style:s})},h("img",{loading:"lazy",alt:"",src:`/frame.png?preview=1&screen=clock&clock=${s}&w=220&v=${S.version}`}),{bold:"Bold",serif:"Classic",minimal:"Analogue",words:"In words"}[s])))),
+    card("Light and dark",null,seg(c.theme,[["light","Light"],["dark","Dark"],["sunset","Dark after sunset"],["schedule","Set times"]],v=>save({theme:v})),
+      c.theme==="schedule"?h("div.two",{},field("Dark from",time("dark_start")),field("until",time("dark_end"))):null),
+    card("Quiet hours",null,sw("Rest the screen at night","quiet_enabled","Shows a still “Good night” page. A tap wakes it for five minutes."),
+      c.quiet_enabled?[h("div.two",{},field("From",time("quiet_start")),field("until",time("quiet_end"))),sw("Turn the light off too","quiet_light_off")]:null),
+    card("Format",null,h("div.two",{},field("Clock",pick("time_format",[["12h","12-hour, 4:30 PM"],["24h","24-hour, 16:30"]])),field("Temperature",pick("units",[["C","Celsius"],["F","Fahrenheit"]])),
+      field("Dashboard title",text("display_title",{value:c.display_title==="KINDLE DASH"?"":c.display_title,placeholder:"Good morning, Good evening…",maxlength:40})),
+      field("Full screen flash",pick("flash_every",[[1,"Every update"],[5,"Often"],[10,"Normal"],[25,"Rarely"]],true))),
+      h("p.hint",{},"An e-ink screen keeps faint traces of earlier pictures. A full flash clears them.")),
+  ];
+};
+
+/* ---------- sources ---------- */
+function item(kind,x,label,sub){return h("div.row",{},h("div.grow",{},h("div.name",{},label),sub),del(`/api/items/${kind}/${x.id}`,label))}
+function pair(a,b,button,on){return h("form",{style:"display:grid;gap:9px",onsubmit:async e=>{e.preventDefault();const x=a.value,y=b.value;a.value=b.value="";const r=await on(x.trim(),y.trim());if(!r){const [i,j]=[a,b].map(o=>refocus(o.getAttribute("aria-label"))||o);i.value=x;j.value=y}}},h("div.two",{},a,b),h("div",{},h("button.btn",{},button)))}
+// The server never sends a saved key back, only whether there is one.
+const keyInputs={
+  unsplash:()=>h("input",{type:"password",name:"unsplash_access_key",autocomplete:"new-password",...keyProps("unsplash","unsplash_access_key","Unsplash access key")}),
+  pexels:()=>h("input",{type:"password",name:"pexels_api_key",autocomplete:"new-password",...keyProps("pexels","pexels_api_key","Pexels API key")}),
+};
+const keyProps=(id,name,label)=>({"aria-label":label,placeholder:S.config[id+"_key_set"]?"Saved. Paste a new key to replace it":"Paste your key",onchange:e=>e.target.value.trim()&&save({[name]:e.target.value.trim()},"Key saved")});
+const KEYS={unsplash:["Unsplash","for Unsplash topic, collection and search pages. Copy the “Access Key”","https://unsplash.com/oauth/applications"],pexels:["Pexels","for photo searches","https://www.pexels.com/api/"]};
+const keyField=id=>{const [name,use,url]=KEYS[id],set=S.config[id+"_key_set"];return h("div",{style:"display:grid;gap:8px"},
+  h("div.bar",{},h("div.grow",{},h("strong",{},name),h("div.hint",{},set?"Key saved":["Free key ",use,". ",h("a",{href:url,target:"_blank",rel:"noopener noreferrer"},"Get one")])),
+    set?h("button.btn.small",{type:"button","aria-label":"Remove the "+name+" key",onclick:()=>save({[`clear_${id}_key`]:true},"Key removed")},"Remove"):null),
+  keyInputs[id]())};
+views.sources=()=>{
+  const c=S.config, have=new Set(c.feeds.map(f=>f.url));
+  const place=h("input",{type:"text",value:c.city,"aria-label":"City",onchange:e=>save({city:e.target.value},"Location saved")});
+  return [
+    card("Weather",null,field("City",place),status("weather")),
+    card("Calendars",null,
+      c.calendars.length?h("div.rows",{},c.calendars.map(x=>item("calendars",x,x.name||x.host,status("calendar",x.id)))):null,
+      pair(h("input",{type:"text",placeholder:"Name, like Work","aria-label":"Calendar name",maxlength:40}),h("input",{type:"text",inputmode:"url",placeholder:"iCal address (https:// or webcal://)","aria-label":"iCal address",autocomplete:"off",autocapitalize:"off"}),"Add calendar",(name,url)=>run(()=>api("/api/items/calendars",{name,url}),"Calendar added")),
+      h("details",{},h("summary",{},"Where do I find the address?"),h("div.hint",{style:"display:grid;gap:7px;margin-top:8px"},
+        h("div",{},"Google: Calendar settings on a computer, pick the calendar, then “Secret address in iCal format”."),
+        h("div",{},"Apple: share the calendar, turn on Public Calendar, copy the link."),
+        h("div",{},"Outlook: Settings, Calendar, Shared calendars, Publish, copy the ICS link."),
+        h("div",{},"The address stays on this computer and is not shown again.")))),
+    card("Markets",null,
+      h("div.rows",{},c.stocks.map(s=>h("div.row",{},h("div.grow",{},s,status("stock",s)),h("button.icon",{type:"button","aria-label":"Remove "+s,onclick:()=>save({stocks:c.stocks.filter(x=>x!==s)},"Removed")},"✕")))),
+      adder("Add a symbol, like AAPL or ^GSPC","Add",v=>save({stocks:[...c.stocks,...v.split(/[\s,]+/)]},"Added").then(()=>true),{autocapitalize:"characters"})),
+    card("News",null,
+      c.feeds.length?h("div.rows",{},c.feeds.map(x=>item("feeds",x,x.name||x.url,status("feed",x.id)))):null,
+      h("div.chips",{},FEEDS.filter(f=>!have.has(f[1])).map(([name,url])=>h("button.chip",{type:"button",onclick:()=>run(()=>api("/api/items/feeds",{name,url}),name+" added")},"+ "+name))),
+      pair(h("input",{type:"text",placeholder:"Name","aria-label":"Feed name",maxlength:40}),h("input",{type:"text",inputmode:"url",placeholder:"RSS or Atom address","aria-label":"Feed address",autocapitalize:"off"}),"Add feed",(name,url)=>run(()=>api("/api/items/feeds",{name,url}),"Feed added"))),
+    card("World clock",null,
+      c.world_clocks.length?h("div.rows",{},c.world_clocks.map(x=>item("world_clocks",x,x.label||x.tz,h("div.hint",{},x.tz.replace(/_/g," "))))):null,
+      adder("Add a city","Add",v=>run(()=>api("/api/items/world_clocks",{label:v}),r=>r.item.label+" added"))),
+    card("Countdowns",null,
+      c.countdowns.length?h("div.rows",{},c.countdowns.map(x=>item("countdowns",x,x.label||"Countdown",h("div.hint",{},new Date(x.date+"T12:00").toLocaleDateString(undefined,{dateStyle:"long"}))))):null,
+      pair(h("input",{type:"text",placeholder:"What for, like Summer trip","aria-label":"What for",maxlength:60}),h("input",{type:"date","aria-label":"Date",min:S.today}),"Add countdown",(label,date)=>run(()=>api("/api/items/countdowns",{label,date}),"Countdown added"))),
+    card("Quote of the day",null,sw("Include “On this day” from Wikipedia","daily_history")),
+    card("API keys",null,h("p.hint",{},"Optional. Everything else works without a key. Keys are stored only on the server and are never shown again."),keyField("unsplash"),keyField("pexels")),
+    h("div",{},h("button.btn",{type:"button",onclick:()=>run(()=>api("/api/refresh",{}),"Fetching everything again")},"Refresh all sources")),
+  ];
+};
+
+/* ---------- photos ---------- */
+async function shrink(file){
+  if(file.size<1.5e6&&/jpe?g|png|webp/.test(file.type)) return file;
+  try{const b=await createImageBitmap(file,{imageOrientation:"from-image"}),k=Math.min(1,2400/Math.max(b.width,b.height)),cv=h("canvas",{width:Math.round(b.width*k),height:Math.round(b.height*k)});
+    cv.getContext("2d").drawImage(b,0,0,cv.width,cv.height);return await new Promise(r=>cv.toBlob(x=>r(x||file),"image/jpeg",.9))}catch(e){return file}
+}
+async function upload(files){
+  files=[...files].filter(f=>f.type.startsWith("image/")||/\.(heic|heif)$/i.test(f.name));
+  if(!files.length) return toast("Those files are not images",true);
+  let ok=0,err="";
+  for(const [i,f] of files.entries()){
+    toast(`Uploading ${i+1} of ${files.length}…`);
+    try{const body=await shrink(f);const r=await fetch("/api/upload?name="+encodeURIComponent(f.name),{method:"POST",headers:{"Content-Type":body.type||"image/heic"},body});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Upload failed");ok++}catch(e){err=`${f.name}: ${e.message}`}
+  }
+  await load(true);
+  if(ok&&!["auto","local"].includes(S.config.photo_source)) await save({photo_source:"local"});
+  toast(err||(ok===1?"Photo added":ok+" photos added"),!!err);
+}
+views.photos=()=>{
+  const c=S.config, src=c.photo_source;
+  const file=h("input",{type:"file",accept:"image/*",multiple:true,hidden:true,onchange:e=>upload(e.target.files)});
+  const drop=h("div.drop",{ondragover:e=>{e.preventDefault();drop.classList.add("over")},ondragleave:()=>drop.classList.remove("over"),ondrop:e=>{e.preventDefault();drop.classList.remove("over");upload(e.dataTransfer.files)}},
+    h("button.btn.main",{type:"button",onclick:()=>file.click()},"Choose photos"),h("span.hint",{},"or drop them here. Location data is removed."),file);
+  return [
+    card("Where photos come from",h("button.btn.small",{type:"button",onclick:()=>push("photo")},"Show on Kindle"),
+      h("select",{"aria-label":"Photo source",onchange:e=>save({photo_source:e.target.value})},[["auto","Automatic: my uploads, else the first source that is set up"],["local","My uploads"],["art","Paintings from The Met"],["picsum","A daily set of photographs"],["gphotos","A shared Google Photos album"],["pexels","Pexels search"],["urls","Image links"]].map(([v,t])=>h("option",{value:v,selected:v===src},t))),
+      status("photos"),
+      src==="art"?field("Artist or subject",text("art_query",{placeholder:"Hokusai"})):null,
+      src==="gphotos"||src==="auto"&&c.gphotos_album_url?field("Shared album link",text("gphotos_album_url",{type:"url",placeholder:"https://photos.app.goo.gl/…"})):null,
+      src==="pexels"||src==="auto"&&c.pexels_key_set?[field("Search for",text("pexels_query")),keyField("pexels")]:null,
+      src==="urls"||src==="auto"&&c.unsplash_urls.length?[field("Image or Unsplash page links, one per line",h("textarea",{value:c.unsplash_urls.join("\n"),spellcheck:"false",onchange:e=>save({unsplash_urls:e.target.value.split("\n")})})),
+        c.unsplash_key_set||c.unsplash_urls.some(u=>/^https?:\/\/(www\.)?unsplash\.com\//i.test(u))?keyField("unsplash"):null]:null),
+    card("My uploads",S.photos.length?h("span.hint",{},S.photos.length):null,drop,
+      S.photos.length?h("div.shots",{},S.photos.map(p=>h("figure",{},h("img",{loading:"lazy",alt:p.caption||p.name,src:`/photos/${encodeURIComponent(p.name)}?w=360`}),
+        h("button.icon",{type:"button","aria-label":"Delete "+p.name,onclick:()=>confirm("Delete this photo?")&&run(()=>api("/api/photos/"+encodeURIComponent(p.name),{},"DELETE"),"Deleted")},"✕"),
+        h("input",{type:"text",value:p.caption,placeholder:"Caption","aria-label":"Caption for "+p.name,maxlength:120,onchange:e=>run(()=>api("/api/photos/"+encodeURIComponent(p.name),{caption:e.target.value},"PATCH"),"Saved")})))):null),
+    card("How they look",null,sw("Clock and weather on photos","photo_overlay"),sw("Captions","photo_captions"),
+      h("div.two",{},field("Order",pick("photo_order",[["sequential","In order"],["random","Shuffled"]])),field("Size",pick("photo_fit",[["fill","Fill the screen"],["fit","Show the whole photo"]])),
+        field("Contrast",pick("photo_tone",[["auto","Automatic"],["crisp","Crisp"],["contrast","Strong"],["soft","Soft"]])),
+        c.photo_overlay?field("Clock panel",pick("photo_overlay_tone",[["auto","Match the photo"],["light","Light"],["dark","Dark"]])):null),
+      sw("Smooth shading","photo_dither","Blends the screen’s 16 greys so skies do not show bands.")),
+  ];
+};
+
+/* ---------- kindle ---------- */
+// Steps of 4 match the 25 levels of a Kindle's front light.
+const slider=(label,value,on)=>{const out=h("output",{},value?value+"%":"Off");
+  return h("label.field",{},h("span.bar",{},h("span.grow",{},label),out),h("input",{type:"range",min:0,max:100,step:4,value,"aria-label":label,
+    oninput:e=>{out.textContent=+e.target.value?e.target.value+"%":"Off"},onchange:e=>{before=e.target.value;on(+e.target.value)}}))};
+const privacyCard=()=>{
+  const on=S.config.only_my_devices,a=S.access,waiting=S.devices.filter(d=>!d.paired&&d.plugin&&d.plugin!=="1.x"&&!d.id.startsWith("view-"));
+  return card("Privacy",on?h("button.btn.small",{type:"button",onclick:()=>run(()=>api("/api/pair",{}),"Open Kindle Dash on the Kindle within 10 minutes")},"Add a Kindle"):null,
+    sw("Only my devices","only_my_devices","Opens only on this computer, on devices in your own Tailscale account and on your Kindle. Everyone else is refused, even on the same Wi-Fi."),
+    on&&a.pairing?h("p.state",{},"Waiting for a Kindle. Open Kindle Dash on it now."):null,
+    on&&waiting.length?h("p.state.stale",{},"Your Kindle has not collected its private key yet. Update its plugin to finish."):null,
+    a.tailscale?h("p.hint",{},"Tailscale address: ",h("code",{},a.tailscale),a.devices.length?". Your other devices: "+a.devices.join(", ")+".":". No other device has joined yet."):h("p.hint",{},"Tailscale is not running, so only this computer and your Kindle can connect."));
+};
+const lightCard=()=>{
+  const rows=S.config.light_schedule, put=(i,x)=>save({light_schedule:rows.map((r,j)=>j===i?{...r,...x}:r)});
+  return card("Light schedule",h("button.btn.small",{type:"button",disabled:rows.length>=6,onclick:()=>save({light_schedule:[...rows,{start:"18:00",end:"23:00",level:52}]},"Added")},"Add"),
+    rows.length?h("div",{style:"display:grid;gap:20px"},rows.map((r,i)=>{const at=`${r.start} to ${r.end}`;return h("div",{style:"display:grid;gap:12px"},
+      h("div.bar",{},h("label.switch.grow",{},h("span",{},r.on?"On":"Off"),h("input",{type:"checkbox",role:"switch",checked:r.on,"aria-label":"Use the light from "+at,onchange:e=>put(i,{on:e.target.checked})})),
+        h("button.icon",{type:"button","aria-label":"Remove the light from "+at,onclick:()=>save({light_schedule:rows.filter((_,j)=>j!==i)},"Removed")},"✕")),
+      h("div.two",{},field("From",h("input",{type:"time",value:r.start,"aria-label":`Light ${i+1} from`,onchange:e=>e.target.value&&put(i,{start:e.target.value})})),
+        field("until",h("input",{type:"time",value:r.end,"aria-label":`Light ${i+1} until`,onchange:e=>e.target.value&&put(i,{end:e.target.value})}))),
+      slider(rows.length>1?"Brightness "+(i+1):"Brightness",r.level,v=>put(i,{level:v})))})):null,
+    h("p.hint",{},rows.length?"When the time is over, the light goes back to what it was before. If you change the light yourself, your change stays until the next set time.":"Turn the light up or down at set times, for example in the evening."));
+};
+views.device=()=>[
+  S.devices.length?S.devices.map(d=>card(d.name||(d.plugin==="1.x"?"Kindle (old plugin)":d.id.startsWith("view-")?"Kindle browser":"Kindle"),h("span",{},h("span.dot"+(d.online?".on":"")),d.online?"Online":"Last seen "+ago(d.last_seen)),
+    d.plugin==="1.x"?h("p.state.stale",{},"This Kindle runs the first plugin. Plug it in once and run ./deploy-to-kindle.sh to get instant updates, dark mode and the rest."):
+      d.plugin&&S.plugin_version&&d.plugin!==S.plugin_version&&!d.id.startsWith("view-")?h("p.state.stale",{},`Plugin ${d.plugin} is installed. Version ${S.plugin_version} is ready: open the menu on the Kindle and choose Update.`):null,
+    h("div.two",{},
+      h("div",{},h("div.hint",{},"Showing"),NAMES[d.screen]||(d.screen==="sleep"?"Good night":"Nothing yet"),d.pin?h("div.hint",{},d.pin==="auto"||d.pin==="smart"?"Rotation chosen on the Kindle":"Pinned on the Kindle"):null),
+      h("div",{},h("div.hint",{},"Battery"),d.battery==null?"Unknown":`${d.battery}%${d.charging?", charging":""}`),
+      h("div",{},h("div.hint",{},"Last check-in"),ago(d.last_seen)),
+      h("div",{},h("div.hint",{},"Address"),d.ip||"Unknown")),
+    d.light==null?null:slider("Brightness now",d.light,v=>run(()=>api("/api/devices/"+encodeURIComponent(d.id),{light:v}),"Setting the light")),
+    seg(d.orientation,[["portrait","Upright"],["landscape","Sideways"]],v=>run(()=>api("/api/devices/"+encodeURIComponent(d.id),{orientation:v}),"Turning the screen")),
+    h("div.bar",{},h("input.grow",{type:"text",value:d.name,placeholder:"Name this Kindle, like Desk","aria-label":"Name",maxlength:40,onchange:e=>run(()=>api("/api/devices/"+encodeURIComponent(d.id),{name:e.target.value}),"Saved")}),
+      h("button.btn",{type:"button",onclick:()=>run(()=>api("/api/push",{device:d.id}),"Refreshing the Kindle")},"Refresh screen"),
+      h("button.btn.quiet",{type:"button",onclick:()=>run(()=>api("/api/devices/"+encodeURIComponent(d.id),{},"DELETE"),"Forgotten")},"Forget")))):
+    card("No Kindle yet",null,h("p",{},"Plug the Kindle into this computer and run ",h("code",{},"./deploy-to-kindle.sh"),". Then open KOReader, Tools, Kindle Dash.")),
+  lightCard(),
+  privacyCard(),
+  card("Open this page on your phone",null,h("div.bar",{style:"gap:18px"},h("img.qr",{src:"/qr.png",alt:"QR code for this page"}),h("div.grow",{style:"display:grid;gap:8px;min-width:190px"},h("div",{},"Scan it, then add the page to your Home Screen for one-tap to-dos."),h("div",{},h("code",{},S.server_url))))),
+  card("On the Kindle",null,h("div.rows",{},[["Tap left or right edge, or swipe","Previous or next screen"],["Swipe up or down","Next page or photo"],["Tap a task or habit","Tick it"],["Tap a dashboard section","Open it full screen"],["Tap the top or middle, or hold","Menu"]].map(([a,b])=>h("div.row",{},h("div.grow",{},a),h("div.hint",{style:"text-align:right"},b))))),
+  h("p.hint",{},`Server ${S.app_version}, plugin ${S.plugin_version}`),
+];
+
+/* ---------- stage: what the Kindle shows, or a preview ---------- */
+const liveDevice=()=>S.devices.find(d=>d.online&&d.screen);
+function showPreview(s){stage={...stage,kind:"preview",screen:s};drawStage();if(innerWidth<861)$("bezel").scrollIntoView({behavior:"smooth",block:"center"})}
+function drawStage(){
+  if(!S) return;
+  const d=liveDevice(), live=stage.kind==="live", land=live?d&&d.orientation==="landscape":stage.land;
+  const src=live&&d?`/frame.png?mirror=${encodeURIComponent(d.id)}&v=${d.etag||S.version}`:
+    `/frame.png?preview=1&screen=${live?"":stage.screen}&orient=${land?"landscape":"portrait"}${stage.dark==null?"":"&dark="+(stage.dark?1:0)}&v=${S.version}.${Math.floor(Date.now()/60000)}`;
+  $("bezel").classList.toggle("land",!!land);
+  const img=$("screen");
+  if(img.dataset.src!==src){img.dataset.src=src;img.classList.add("busy");const next=new Image();next.onload=()=>{if(img.dataset.src===src){img.src=src;img.classList.remove("busy")}};next.onerror=()=>{if(img.dataset.src===src){img.classList.remove("busy");img.dataset.src=""}};next.src=src}
+  if(!$("stagebar").contains(document.activeElement)||document.activeElement.tagName!=="SELECT"){
+    const cur=live?"":stage.screen;
+    $("stagebar").replaceChildren(
+      h("select.grow",{"aria-label":"Preview",onchange:e=>{stage=e.target.value?{...stage,kind:"preview",screen:e.target.value}:{...stage,kind:"live"};e.target.blur();drawStage()}},h("option",{value:"",selected:live},d?"Live: "+(NAMES[d.screen]||"Good night"):"Next on the Kindle"),S.options.screens.map(s=>h("option",{value:s,selected:s===cur},"Preview: "+NAMES[s]))),
+      live?null:h("button.btn.small",{type:"button","aria-pressed":String(stage.land),onclick:()=>{stage.land=!stage.land;drawStage()}},stage.land?"Upright":"Sideways"),
+      live?null:h("button.btn.small",{type:"button",onclick:()=>{stage.dark=!stage.dark;drawStage()}},stage.dark?"Light":"Dark"),
+      h("button.btn.small.main",{type:"button",onclick:()=>push(live?null:stage.screen)},live?"Refresh Kindle":"Show now"));
+    // replaceChildren turns null into text; drop those
+    for(const n of [...$("stagebar").childNodes]) if(n.nodeType===3) n.remove();
+  }
+  const seen=S.devices.find(x=>!x.id.startsWith("view-"));
+  $("online").replaceChildren(h("span.dot"+(seen&&seen.online?".on":"")),seen?(seen.online?(seen.name||"Kindle")+" online":"Seen "+ago(seen.last_seen)):"No Kindle yet");
+}
+
+/* ---------- plumbing ---------- */
+// True while someone is halfway through typing, so a redraw would lose their words.
+let before="";
+document.addEventListener("focusin",e=>{before=e.target.value});
+function typing(){const a=document.activeElement;return dragging||!!a&&$("panel").contains(a)&&(a.tagName==="TEXTAREA"||a.tagName==="INPUT"&&!["checkbox","file"].includes(a.type))&&a.value!==before}
+function busy(){const a=document.activeElement;return dragging||(a&&$("panel").contains(a)&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&!["checkbox","radio","button","file"].includes(a.type))}
+function draw(){
+  const y=scrollY, label=document.activeElement&&$("panel").contains(document.activeElement)?document.activeElement.getAttribute("aria-label"):null, open=!!document.querySelector("#panel details[open]");
+  $("panel").replaceChildren(...views[tab]().flat(9).filter(Boolean));
+  if(open)document.querySelectorAll("#panel details").forEach(d=>d.open=true);
+  if(label){const el=[...$("panel").querySelectorAll("[aria-label]")].find(e=>e.getAttribute("aria-label")===label);if(el)el.focus({preventScroll:true})}
+  scrollTo(0,y);
+}
+let loading=0;
+async function load(force){
+  const turn=++loading, s=await api("/api/state");
+  if(turn!==loading) return;
+  S=s;document.body.classList.remove("lost");
+  if(force?!typing():!busy()) draw();
+  drawStage();
+}
+function route(){
+  const t=location.hash.slice(1);tab=views[t]?t:"today";document.body.dataset.tab=tab;
+  $("nav").replaceChildren(...TABS.map(([id,name])=>h("a",{href:"#"+id,"aria-current":id===tab?"page":null},name)));
+  if(S){draw();scrollTo(0,0)}
+}
+addEventListener("hashchange",route);
+async function listen(){ // the server answers as soon as anything changes, on any device
+  for(;;){
+    try{
+      if(!S) await load();
+      if(document.hidden){await new Promise(r=>document.addEventListener("visibilitychange",r,{once:true}));await load();continue}
+      const r=await fetch(`/api/poll?since=${encodeURIComponent(S.version)}&wait=25`);
+      if(!r.ok) throw 0;
+      const v=await r.text();
+      if(v!==S.version||S.devices.length) await load();
+    }catch(e){document.body.classList.add("lost");await new Promise(r=>setTimeout(r,3000));try{await load()}catch(_){}}
+  }
+}
+route();listen();
+</script>
+</body>
+</html>

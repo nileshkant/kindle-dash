@@ -1,0 +1,13 @@
+# Personal data: settings with API keys, photos, downloaded data. Never commit these.
+config.json
+config.json.*
+*.corrupt-*.json
+photos/
+cache/
+.env
+*.log
+
+.venv/
+__pycache__/
+preview_out/
+.DS_Store

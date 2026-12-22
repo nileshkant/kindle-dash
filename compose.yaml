@@ -1,0 +1,31 @@
+# At home:          docker compose up -d
+# On the internet:  see docs/DEPLOY.md, then  docker compose --profile https up -d
+services:
+  kindle-dash:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "${KD_BIND:-0.0.0.0}:8080:8080"
+    environment:
+      KD_TOKEN: ${KD_TOKEN:-}
+      KD_PUBLIC_URL: ${KD_PUBLIC_URL:-}
+      UNSPLASH_ACCESS_KEY: ${UNSPLASH_ACCESS_KEY:-}
+      PEXELS_API_KEY: ${PEXELS_API_KEY:-}
+    volumes:
+      - data:/data
+
+  # Adds HTTPS with a free certificate.
+  caddy:
+    image: caddy:2
+    profiles: [https]
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      KD_DOMAIN: ${KD_DOMAIN:-localhost}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+
+volumes:
+  data:
+  caddy:
