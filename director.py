@@ -295,11 +295,14 @@ class Director:
         mode = d.pin or cfg["mode"]
         ring = self.ring(cfg, now, "smart" if mode == "smart" else "auto")
 
-        if d.pin in VALID_SCREENS and renderer.is_empty(d.pin, cfg):
+        web_wins = cfg["who_wins"] == "web"
+        if d.pin and web_wins or d.pin in VALID_SCREENS and renderer.is_empty(d.pin, cfg):
             d.pin, mode = None, cfg["mode"]  # never get stuck on a screen with nothing to show
             ring = self.ring(cfg, now, "smart" if mode == "smart" else "auto")
-        if verb == "pin" and arg in VALID_SCREENS and renderer.is_empty(arg, cfg):
+        if verb == "pin" and arg in VALID_SCREENS and (web_wins or renderer.is_empty(arg, cfg)):
             verb = "goto"  # a look, not a stay
+        elif verb == "auto" and web_wins:
+            verb = "follow"
 
         if self.quiet(cfg, now):
             if manual:
@@ -384,7 +387,8 @@ class Director:
             targets = [d for d in self.devices.values() if dev_id in (None, "", d.id)]
             for d in targets:
                 if screen:
-                    d.pin = None  # the latest instruction wins
+                    if cfg["who_wins"] != "kindle":
+                        d.pin = None
                     self._show(d, screen, now.timestamp())
                     d.hold_until = now.timestamp() + minutes * 60
                 if self.quiet(cfg, now):

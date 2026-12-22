@@ -245,7 +245,8 @@ class App:
                 if place.get("timezone"):
                     patch["timezone"] = place["timezone"]
         updated = self.store.update(patch)
-        if patch.get("mode") in VALID_MODES or any(updated[k] != before[k] for k in ("playlist", "dayparts")):
+        chosen = patch.get("mode") in VALID_MODES or any(updated[k] != before[k] for k in ("playlist", "dayparts"))
+        if updated["who_wins"] == "web" or chosen and updated["who_wins"] == "latest":
             self.director.follow_web()
         if updated["only_my_devices"] != before["only_my_devices"]:
             self.refresh_url()

@@ -267,11 +267,14 @@ views.screens=()=>{
   const warn=s=>S.empty.includes(s)?h("div.hint",{},NEEDS[s]||"Nothing to show yet"):null;
   const chips=(all,names,on,toggle)=>h("div.chips",{},all.map(s=>h("button.chip",{type:"button","aria-pressed":String(on.includes(s)),onclick:()=>toggle(on.includes(s)?on.filter(x=>x!==s):[...on,s])},names[s])));
   return [
-    S.devices.filter(d=>d.pin&&d.online).map(d=>card(d.name||"Kindle",release(d),h("p",{},held(d)+" It was chosen in the menu on the Kindle and wins over the settings below."))),
+    S.devices.filter(d=>d.pin&&d.online).map(d=>card(d.name||"Kindle",release(d),h("p",{},held(d)+" It was chosen in the menu on the Kindle and wins over the settings below"+(S.config.who_wins==="kindle"?".":" until you change them.")))),
     card("What the Kindle shows",null,
       seg(kind,[["auto","Rotate"],["smart","By time of day"],["one","One screen"]],v=>v==="one"?save({mode:c.playlist[0]}):save({mode:v})),
       kind==="one"?field("Always show",h("select",{onchange:e=>save({mode:e.target.value})},S.options.screens.map(s=>h("option",{value:s,selected:s===c.mode},NAMES[s])))):null,
-      h("p.hint",{},{auto:"Steps through the list below.",smart:"Uses a different set of screens for each part of the day.",one:"Stays put. Swiping on the Kindle still works; it returns here after two minutes."}[kind])),
+      h("p.hint",{},{auto:"Steps through the list below.",smart:"Uses a different set of screens for each part of the day.",one:"Stays put. Swiping on the Kindle still works; it returns here after two minutes."}[kind]),
+      h("p",{},"Who wins, this page or the menu on the Kindle?"),
+      seg(c.who_wins,[["latest","Latest choice"],["web","This page"],["kindle","The Kindle"]],v=>save({who_wins:v})),
+      h("p.hint",{},{latest:"Whichever you changed last, here or in the menu on the Kindle.",web:"A screen picked on the Kindle shows for two minutes, then the Kindle follows this page again.",kindle:"A screen picked in the menu on the Kindle stays until you pick something else there, or press Follow this page here."}[c.who_wins])),
     kind==="smart"?card("Parts of the day",h("button.btn.small",{type:"button",disabled:c.dayparts.length>=8,onclick:()=>save({dayparts:[...c.dayparts,{name:"New",start:"12:00",screens:["dashboard"]}]},"Added")},"Add"),
       h("div",{style:"display:grid;gap:16px"},c.dayparts.map((p,i)=>{const put=x=>save({dayparts:c.dayparts.map((q,j)=>j===i?{...q,...x}:q)});return h("div.part",{},
         h("div.bar",{},h("input.grow",{type:"text",value:p.name,"aria-label":"Name",maxlength:20,onchange:e=>put({name:e.target.value})}),h("span.hint",{},"from"),h("input.auto",{type:"time",value:p.start,"aria-label":"Starts at",onchange:e=>e.target.value&&put({start:e.target.value})}),

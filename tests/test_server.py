@@ -38,6 +38,12 @@ class Http(unittest.TestCase):
             self.assertEqual(device()["pin"], "clock")
             self.assertEqual(self.api("POST", path, change)[0], 200)
             self.assertIsNone(device()["pin"])
+        for winner, left in (("kindle", "clock"), ("web", None)):
+            self.call("GET", "/frame.png?dev=pinned&nav=pin:clock")
+            self.api("POST", "/api/config", {"who_wins": winner})
+            self.api("POST", "/api/config", {"playlist": playlist if left else playlist[::-1]})
+            self.assertEqual(device()["pin"], left)
+        self.api("POST", "/api/config", {"who_wins": "latest", "playlist": playlist})
         self.api("DELETE", "/api/devices/pinned")
 
     def call(self, method, path, body=None, headers=None):

@@ -88,6 +88,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "habits": [],
     "calendars": [],
     "feeds": [],
+    "who_wins": "latest",  # the web page and the Kindle disagree on the screen: "latest" choice, "web" or "kindle"
     "news_layout": "page",  # or "single": one story at a time, large enough to read across a room
     "note_title": "",
     "note_text": "",
@@ -334,6 +335,7 @@ VALIDATORS: dict[str, Callable[[Any], Any]] = {
     "habits": _items("habit", 12, {"text": (_str(60), ""), "log": (_habit_log, [])}, "text"),
     "calendars": _items("cal", 10, {"name": (_str(40), ""), "url": (_url, "")}, "url"),
     "feeds": _items("feed", 10, {"name": (_str(40), ""), "url": (_url, "")}, "url"),
+    "who_wins": _enum("latest", "web", "kindle"),
     "news_layout": _enum("page", "single"),
     "note_title": _str(60),
     "note_text": _str(2000),

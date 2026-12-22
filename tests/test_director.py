@@ -83,6 +83,19 @@ class Directing(unittest.TestCase):
         self.assertEqual(self.screen(after=61), "photo")
         self.assertIsNone(self.d.devices["k1"].pin)
 
+    def test_who_wins(self):
+        pin = lambda: self.d.devices["k1"].pin
+        self.store.update({"mode": "photo", "who_wins": "web"})
+        self.assertEqual([self.screen("pin:clock"), self.screen(after=130)], ["clock", "photo"])
+        self.assertEqual([self.screen("auto"), pin()], ["photo", None])
+        self.store.update({"who_wins": "kindle"})
+        self.go("pin:clock")
+        self.d.push("weather")
+        self.assertEqual((pin(), self.d.devices["k1"].screen), ("clock", "weather"))
+        self.d.devices["k1"].hold_until = 0.0  # "Show now" goes by the real clock
+        self.store.update({"who_wins": "web"})
+        self.assertEqual([self.screen(after=900), pin()], ["photo", None])
+
     def test_show_now_replaces_a_pin(self):
         self.store.update({"mode": "photo"})
         self.go("pin:clock")
