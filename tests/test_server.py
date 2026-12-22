@@ -303,7 +303,7 @@ class Http(unittest.TestCase):
         self.assertEqual((s, r["filename"]), (201, "evil.jpg"))
         self.assertEqual(self.call("POST", "/api/upload?name=a.jpg", b"<html>", {"Content-Type": "image/jpeg"})[0], 415)
         self.assertEqual(self.api("PATCH", "/api/photos/My-cat.jpg", {"caption": "Cat"})[0], 200)
-        self.assertEqual(self.api("GET", "/api/state")[1]["photos"][1]["caption"], "Cat")
+        self.assertIn({"name": "My-cat.jpg", "caption": "Cat"}, self.api("GET", "/api/state")[1]["photos"])
         self.assertEqual(self.call("GET", "/photos/My-cat.jpg?w=100")[0], 200)
         for n in (*names, "evil.jpg"):
             self.assertEqual(self.api("DELETE", f"/api/photos/{n}")[0], 200)
