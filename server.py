@@ -40,7 +40,7 @@ from fetchers import IMAGE_EXTS, DataHub, explain, geocode_city
 from storage import (BASE_DIR, PACKAGED, PHOTOS_DIR, VALID_CLOCK_STYLES, VALID_MODES, VALID_SCREENS, VALID_WIDGETS, ConfigStore, local_now,
                      parse_quick_todo)
 
-VERSION = "2.4.0"
+VERSION = "2.4.1"
 WEB_DIR = BASE_DIR / "web"
 PLUGIN_DIR = BASE_DIR / "kindle-client" / "kindledash.koplugin"
 MAX_JSON = 1024 * 1024

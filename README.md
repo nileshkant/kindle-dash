@@ -136,6 +136,7 @@ A screen reached by swiping stays for two minutes. One picked from the menu stay
 ## If something is wrong
 
 - **A black dot in the top right corner:** the Kindle cannot reach the server. It keeps the last picture and keeps trying. If the router gave the computer a new address, the Kindle searches the Wi-Fi network for it.
+- **The Kindle does not react to touch:** press its power button once. If that does nothing, hold the button for about 40 seconds until it restarts, then open the dashboard again. Plugins older than 2.4.1 could cause this on battery power: choose **Update this plugin** in the Kindle's menu.
 - **It stops at night:** the computer probably went to sleep. The server only answers while it is awake.
 - **A source shows nothing:** the **Sources** tab says what went wrong for each one.
 - **The web page says it needs a token, or is private:** see [Privacy](#privacy).

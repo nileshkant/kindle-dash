@@ -26,6 +26,7 @@ local CACHE_DIR = DataStorage:getDataDir() .. "/cache"
 local LAST_FRAME = CACHE_DIR .. "/kindledash.png"
 local RETRY = { 3, 5, 10, 20, 40, 60 }
 local LOW_BATTERY = 12
+local AWAKE_AGAIN = 300 -- seconds
 
 local SCREENS = {
     { "dashboard", _("Dashboard") }, { "clock", _("Clock") }, { "weather", _("Weather") },
@@ -56,6 +57,7 @@ local View = InputContainer:extend{
     covers_fullscreen = true,
     settings = nil, -- shared with main.lua: get(key), set(key, value)
     local_version = "",
+    auto_suspend = nil, -- KOReader's plugin of that name, if it is on
     on_closed = nil,
 }
 
@@ -149,7 +151,11 @@ function View:onResume()
     self.suspended = false
     self.failures = 0
     self.force_full = true
-    self:keepAwake(true)
+    if self.awake then
+        self:blockScreensaver()
+    else
+        self:keepAwake(true)
+    end
     self:scheduleTick(2)
 end
 
@@ -167,16 +173,32 @@ function View:keepAwake(on)
         UIManager:preventStandby()
         self.paused_before = PluginShare.pause_auto_suspend
         PluginShare.pause_auto_suspend = true
-        if Device:isKindle() then
-            os.execute("lipc-set-prop com.lab126.powerd preventScreenSaver 1")
-        end
+        -- KOReader resets the Kindle's sleep timer every few minutes. Doing that while the screensaver is
+        -- blocked can crash the Kindle's power service, so tell KOReader to leave the timer alone.
+        self.keepalive_before = PluginShare.keepalive
+        PluginShare.keepalive = true
+        self:blockScreensaver()
     elseif not on and self.awake then
         self.awake = false
         UIManager:allowStandby()
         PluginShare.pause_auto_suspend = self.paused_before
-        if Device:isKindle() and not PluginShare.keepalive then
+        PluginShare.keepalive = self.keepalive_before
+        if Device:isKindle() and not self.keepalive_before then
             os.execute("lipc-set-prop com.lab126.powerd preventScreenSaver 0")
+            local timer = self.auto_suspend -- KOReader's own timer stopped meanwhile
+            if timer and timer._unschedule_kindle and timer._start_kindle then
+                timer:_unschedule_kindle()
+                timer:_start_kindle()
+            end
         end
+    end
+end
+
+-- The Kindle forgets this when its power service restarts, so it is repeated now and then.
+function View:blockScreensaver()
+    self.awake_at = os.time()
+    if Device:isKindle() then
+        os.execute("lipc-set-prop com.lab126.powerd preventScreenSaver 1")
     end
 end
 
@@ -386,6 +408,8 @@ function View:pump()
         self:keepAwake(false) -- let the device sleep rather than drain it flat
     elseif not self.awake then
         self:keepAwake(true)
+    elseif math.abs(os.time() - self.awake_at) >= AWAKE_AGAIN then
+        self:blockScreensaver()
     end
     local params = {
         dev = self.settings:get("device_id"), nav = job.nav, orient = self.orientation, have = self.frame and self.etag or "",

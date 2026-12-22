@@ -100,6 +100,7 @@ function KindleDash:open()
     current = View:new{
         settings = Settings,
         local_version = VERSION,
+        auto_suspend = self.ui.autosuspend,
         update_plugin = function() self:updatePlugin() end,
         on_closed = function()
             current = nil
