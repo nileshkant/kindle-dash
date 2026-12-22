@@ -131,7 +131,7 @@ The **Kindle** tab has a brightness slider and a light schedule, such as 52% fro
 | A dashboard section | Opens it full screen |
 | Top or middle, or hold | Menu |
 
-A screen reached by swiping stays for two minutes. One picked from the menu stays until you choose Auto-rotate.
+A screen reached by swiping stays for two minutes. One picked from the menu stays until you choose Auto-rotate there, or change what the Kindle shows on the web page. A screen with nothing on it never stays.
 
 ## If something is wrong
 

@@ -75,6 +75,20 @@ class Directing(unittest.TestCase):
         self.d.follow_web()
         self.assertEqual(self.screen("stay"), "photo")
 
+    def test_an_empty_screen_never_stays(self):
+        self.store.update({"mode": "photo", "note_text": ""})
+        self.assertEqual(self.screen("pin:note"), "note")
+        self.assertEqual(self.screen(after=130), "photo")
+        self.d.devices["k1"].pin = "note"  # saved by an older version
+        self.assertEqual(self.screen(after=61), "photo")
+        self.assertIsNone(self.d.devices["k1"].pin)
+
+    def test_show_now_replaces_a_pin(self):
+        self.store.update({"mode": "photo"})
+        self.go("pin:clock")
+        self.d.push("weather")
+        self.assertIsNone(self.d.devices["k1"].pin)
+
     def test_each_visit_and_dwell_brings_a_new_photo(self):
         self.store.update({"mode": "photo", "photo_overlay": False})
         tags = [self.go(after=0 if i == 0 else 61).etag for i in range(4)]

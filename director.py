@@ -295,6 +295,12 @@ class Director:
         mode = d.pin or cfg["mode"]
         ring = self.ring(cfg, now, "smart" if mode == "smart" else "auto")
 
+        if d.pin in VALID_SCREENS and renderer.is_empty(d.pin, cfg):
+            d.pin, mode = None, cfg["mode"]  # never get stuck on a screen with nothing to show
+            ring = self.ring(cfg, now, "smart" if mode == "smart" else "auto")
+        if verb == "pin" and arg in VALID_SCREENS and renderer.is_empty(arg, cfg):
+            verb = "goto"  # a look, not a stay
+
         if self.quiet(cfg, now):
             if manual:
                 waking = d.screen == "sleep"
@@ -378,6 +384,7 @@ class Director:
             targets = [d for d in self.devices.values() if dev_id in (None, "", d.id)]
             for d in targets:
                 if screen:
+                    d.pin = None  # the latest instruction wins
                     self._show(d, screen, now.timestamp())
                     d.hold_until = now.timestamp() + minutes * 60
                 if self.quiet(cfg, now):
@@ -386,11 +393,13 @@ class Director:
         self.bump()
         return len(targets)
 
-    def follow_web(self) -> None:
-        """The mode was changed in the web admin: that is the latest instruction, so drop pins and holds."""
+    def follow_web(self, dev_id: str | None = None) -> None:
+        """The web admin said what to show: that is the latest instruction, so drop pins and holds."""
         with self.lock:
             for d in self.devices.values():
-                d.pin, d.hold_until = None, 0.0
+                if dev_id in (None, d.id):
+                    d.pin, d.hold_until = None, 0.0
+        self.save(force=True)
 
     def set_orientation(self, dev_id: str, orientation: str) -> bool:
         with self.lock:

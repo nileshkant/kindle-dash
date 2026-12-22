@@ -245,7 +245,7 @@ class App:
                 if place.get("timezone"):
                     patch["timezone"] = place["timezone"]
         updated = self.store.update(patch)
-        if patch.get("mode") in VALID_MODES:
+        if patch.get("mode") in VALID_MODES or any(updated[k] != before[k] for k in ("playlist", "dayparts")):
             self.director.follow_web()
         if updated["only_my_devices"] != before["only_my_devices"]:
             self.refresh_url()
@@ -714,6 +714,9 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                     d.save(force=True)
                 if "orientation" in body and not d.set_orientation(parts[1], str(body["orientation"])):
                     raise ApiError(400, "Orientation must be portrait or landscape")
+                if body.get("follow") is True:
+                    d.follow_web(parts[1])
+                    d.bump()
                 if "light" in body:
                     level = body["light"]
                     if isinstance(level, bool) or not isinstance(level, int) or not 0 <= level <= 100:

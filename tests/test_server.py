@@ -30,6 +30,16 @@ class Http(unittest.TestCase):
         self.srv.shutdown()
         self.srv.server_close()
 
+    def test_the_web_page_wins_over_a_choice_on_the_kindle(self):
+        device = lambda: next(d for d in self.api("GET", "/api/state")[1]["devices"] if d["id"] == "pinned")
+        playlist = self.api("GET", "/api/state")[1]["config"]["playlist"]
+        for path, change in (("/api/devices/pinned", {"follow": True}), ("/api/config", {"playlist": playlist[::-1]})):
+            self.call("GET", "/frame.png?dev=pinned&nav=pin:clock")
+            self.assertEqual(device()["pin"], "clock")
+            self.assertEqual(self.api("POST", path, change)[0], 200)
+            self.assertIsNone(device()["pin"])
+        self.api("DELETE", "/api/devices/pinned")
+
     def call(self, method, path, body=None, headers=None):
         c = http.client.HTTPConnection("127.0.0.1", self.app.port, timeout=15)
         c.request(method, path, body if body is None or isinstance(body, (bytes, str)) else json.dumps(body), headers or {})

@@ -267,6 +267,7 @@ views.screens=()=>{
   const warn=s=>S.empty.includes(s)?h("div.hint",{},NEEDS[s]||"Nothing to show yet"):null;
   const chips=(all,names,on,toggle)=>h("div.chips",{},all.map(s=>h("button.chip",{type:"button","aria-pressed":String(on.includes(s)),onclick:()=>toggle(on.includes(s)?on.filter(x=>x!==s):[...on,s])},names[s])));
   return [
+    S.devices.filter(d=>d.pin&&d.online).map(d=>card(d.name||"Kindle",release(d),h("p",{},held(d)+" It was chosen in the menu on the Kindle and wins over the settings below."))),
     card("What the Kindle shows",null,
       seg(kind,[["auto","Rotate"],["smart","By time of day"],["one","One screen"]],v=>v==="one"?save({mode:c.playlist[0]}):save({mode:v})),
       kind==="one"?field("Always show",h("select",{onchange:e=>save({mode:e.target.value})},S.options.screens.map(s=>h("option",{value:s,selected:s===c.mode},NAMES[s])))):null,
@@ -418,12 +419,14 @@ const lightCard=()=>{
       slider(rows.length>1?"Brightness "+(i+1):"Brightness",r.level,v=>put(i,{level:v})))})):null,
     h("p.hint",{},rows.length?"When the time is over, the light goes back to what it was before. If you change the light yourself, your change stays until the next set time.":"Turn the light up or down at set times, for example in the evening."));
 };
+const held=d=>d.pin==="auto"||d.pin==="smart"?"This Kindle rotates by its own choice.":`This Kindle stays on ${NAMES[d.pin]}.`;
+const release=d=>h("button.btn.small",{type:"button",onclick:()=>run(()=>api("/api/devices/"+encodeURIComponent(d.id),{follow:true}),"The Kindle follows this page again")},"Follow this page");
 views.device=()=>[
   S.devices.length?S.devices.map(d=>card(d.name||(d.plugin==="1.x"?"Kindle (old plugin)":d.id.startsWith("view-")?"Kindle browser":"Kindle"),h("span",{},h("span.dot"+(d.online?".on":"")),d.online?"Online":"Last seen "+ago(d.last_seen)),
     d.plugin==="1.x"?h("p.state.stale",{},"This Kindle runs the first plugin. Install the new one once, from the GitHub release, to get instant updates, dark mode and the rest."):
       d.plugin&&S.plugin_version&&d.plugin!==S.plugin_version&&!d.id.startsWith("view-")?h("p.state.stale",{},`Plugin ${d.plugin} is installed. Version ${S.plugin_version} is ready: open the menu on the Kindle and choose Update.`):null,
     h("div.two",{},
-      h("div",{},h("div.hint",{},"Showing"),NAMES[d.screen]||(d.screen==="sleep"?"Good night":"Nothing yet"),d.pin?h("div.hint",{},d.pin==="auto"||d.pin==="smart"?"Rotation chosen on the Kindle":"Pinned on the Kindle"):null),
+      h("div",{},h("div.hint",{},"Showing"),NAMES[d.screen]||(d.screen==="sleep"?"Good night":"Nothing yet"),d.pin?[h("div.hint",{},held(d)),release(d)]:null),
       h("div",{},h("div.hint",{},"Battery"),d.battery==null?"Unknown":`${d.battery}%${d.charging?", charging":""}`),
       h("div",{},h("div.hint",{},"Last check-in"),ago(d.last_seen)),
       h("div",{},h("div.hint",{},"Address"),d.ip||"Unknown")),
