@@ -4,8 +4,9 @@ The server is one small Python program. The Kindle must be able to reach it when
 
 | Where | Good for | Cost |
 | --- | --- | --- |
-| [This computer](#this-computer) | Trying it out | Free |
-| [Docker](#docker) | A NAS or home server, and Windows | Free |
+| [The app](#the-app) | The easy way | Free |
+| [From source](#from-source) | Intel Macs, and changing the code | Free |
+| [Docker](#docker) | A NAS or home server | Free |
 | [Raspberry Pi or Linux](#raspberry-pi-or-linux) | Always on, stays at home | The device |
 | [Tailscale](#from-anywhere-with-tailscale) | Your phone from anywhere, nothing public | Free for personal use |
 | [Your own server with HTTPS](#on-the-internet-with-https) | Always on, no hardware at home | A small server and a domain |
@@ -13,7 +14,40 @@ The server is one small Python program. The Kindle must be able to reach it when
 
 Then [connect the Kindle](#connect-the-kindle).
 
-## This computer
+## The app
+
+One file, with everything it needs inside. The computer has to stay awake for the Kindle to update.
+
+| Computer | Download |
+| --- | --- |
+| Mac with Apple silicon | [KindleDash-macOS-arm64.zip](https://github.com/nileshkant/kindle-dash/releases/latest/download/KindleDash-macOS-arm64.zip) |
+| Windows 10 or 11 | [KindleDash-Windows-x64.exe](https://github.com/nileshkant/kindle-dash/releases/latest/download/KindleDash-Windows-x64.exe) |
+| Linux, Intel or AMD | [KindleDash-Linux-x64.tar.gz](https://github.com/nileshkant/kindle-dash/releases/latest/download/KindleDash-Linux-x64.tar.gz) |
+| Linux, 64-bit ARM such as a Raspberry Pi | [KindleDash-Linux-arm64.tar.gz](https://github.com/nileshkant/kindle-dash/releases/latest/download/KindleDash-Linux-arm64.tar.gz) |
+
+The app is not signed by Apple or Microsoft, so the first start needs one extra step:
+
+- **Mac:** unzip it and double-click **KindleDash**. When macOS refuses, open **System Settings > Privacy & Security**, scroll down and press **Open Anyway**.
+- **Windows:** double-click it. If SmartScreen appears, press **More info**, then **Run anyway**. When the firewall asks, allow **private networks**, or the Kindle cannot connect.
+- **Linux:** `tar xf KindleDash-Linux-*.tar.gz && ./KindleDash`. If text looks wrong, install fonts: `sudo apt install fonts-liberation fonts-dejavu-core fonts-noto-core`.
+
+To check a download, compare it with `SHA256SUMS.txt` on the [release page](https://github.com/nileshkant/kindle-dash/releases/latest).
+
+A window stays open while Kindle Dash runs. Close it to stop. The web page is at <http://localhost:8080/>.
+
+**Start at login:** on a Mac, add it under **System Settings > General > Login Items**. On Windows, press Win+R, enter `shell:startup` and put a shortcut to it there.
+
+**Update:** stop it and replace the file with the new one. Your settings are kept, because they live elsewhere:
+
+| System | Settings, photos and keys |
+| --- | --- |
+| Mac | `~/Library/Application Support/Kindle Dash` |
+| Windows | `%APPDATA%\Kindle Dash` |
+| Linux | `~/.local/share/kindle-dash` |
+
+To remove Kindle Dash, delete the app and that folder.
+
+## From source
 
 macOS or Linux with Python 3.10 or newer:
 
@@ -99,7 +133,11 @@ Any service that builds a `Dockerfile` will do. It needs:
 
 ## Connect the Kindle
 
-You need a jailbroken Kindle with [KOReader](https://koreader.rocks). Plug it in over USB and run this on a Mac:
+You need a jailbroken Kindle with [KOReader](https://koreader.rocks).
+
+**On any system:** on the web page, open the **Kindle** tab and press **Download for the Kindle**. The zip holds the plugin, the server's address (and the token, if you set one, so keep the file to yourself) and a short note that says where each part goes. A [plain copy of the plugin](https://github.com/nileshkant/kindle-dash/releases/latest/download/KindleDash-Kindle.zip) is on the release page too.
+
+**With the source code,** plug the Kindle in over USB and run this on a Mac:
 
 ```bash
 ./deploy-to-kindle.sh
@@ -110,7 +148,5 @@ On Linux, say where the Kindle is mounted: `KINDLE_MOUNT=/media/$USER/Kindle ./d
 ```bash
 SERVER_URL=https://dash.example.org KD_TOKEN=... ./deploy-to-kindle.sh
 ```
-
-**By hand, on any system:** copy the folder `kindle-client/kindledash.koplugin` into `koreader/plugins/` on the Kindle.
 
 Restart KOReader and choose **Tools > Kindle Dash > Open the dashboard**. The same menu has **Computer** for the server's address and **Access token** for `KD_TOKEN`.

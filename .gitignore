@@ -11,3 +11,5 @@ cache/
 __pycache__/
 preview_out/
 .DS_Store
+dist/
+build/

@@ -10,11 +10,34 @@ Turn an old, jailbroken Kindle into a live desk display: clock, weather, calenda
 - **Touch works.** Tick a task on the Kindle and it is ticked on your phone, and the other way round.
 - **Changes appear almost at once,** and only the part of the screen that changed is redrawn.
 - **Yours.** No account, no tracking, no cloud needed. You can use it without a single API key.
-- **Small.** Python and three packages. No database, no build step.
+- **Small.** One file to download, or Python and three packages. No database.
 
 ## Quick start
 
-You need a jailbroken Kindle with KOReader, and a computer on the same Wi-Fi with Python 3.10 or newer.
+You need a jailbroken Kindle with KOReader, and a computer on the same Wi-Fi.
+
+1. **Download the app and start it.** Nothing else to install. Its web page opens by itself at <http://localhost:8080/>.
+
+   | Computer | Download |
+   | --- | --- |
+   | Mac with Apple silicon | [KindleDash-macOS-arm64.zip](https://github.com/nileshkant/kindle-dash/releases/latest/download/KindleDash-macOS-arm64.zip) |
+   | Windows 10 or 11 | [KindleDash-Windows-x64.exe](https://github.com/nileshkant/kindle-dash/releases/latest/download/KindleDash-Windows-x64.exe) |
+   | Linux, Intel or AMD | [KindleDash-Linux-x64.tar.gz](https://github.com/nileshkant/kindle-dash/releases/latest/download/KindleDash-Linux-x64.tar.gz) |
+   | Linux, 64-bit ARM such as a Raspberry Pi | [KindleDash-Linux-arm64.tar.gz](https://github.com/nileshkant/kindle-dash/releases/latest/download/KindleDash-Linux-arm64.tar.gz) |
+
+   Your computer will warn you, because the app is not signed by Apple or Microsoft: [how to open it](docs/DEPLOY.md#the-app).
+2. **Put the plugin on the Kindle.** On the web page, open the **Kindle** tab and press **Download for the Kindle**. Unzip it and follow the short note inside.
+3. **Restart KOReader** and choose **Tools > Kindle Dash > Open the dashboard**.
+
+After this first time, plugin updates install over Wi-Fi.
+
+Leave the Kindle on a charger. While the dashboard is open the Kindle stays awake, except on battery power at 12% or less.
+
+**Which Kindles?** It is made for the Paperwhite 3 (1072 × 1448). On other screen sizes the plugin scales the picture, which has not been tested on real devices.
+
+### From source
+
+For macOS, including Intel Macs, or Linux, with Python 3.10 or newer:
 
 ```bash
 git clone https://github.com/nileshkant/kindle-dash.git
@@ -28,18 +51,13 @@ Open <http://localhost:8080/>. Then plug the Kindle in over USB, and in a second
 ./deploy-to-kindle.sh
 ```
 
-Restart KOReader and choose **Tools > Kindle Dash > Open the dashboard**. After this first time, plugin updates install over Wi-Fi.
-
-Leave the Kindle on a charger. While the dashboard is open the Kindle stays awake, except on battery power at 12% or less.
-
-**Which Kindles?** It is made for the Paperwhite 3 (1072 × 1448). On other screen sizes the plugin scales the picture, which has not been tested on real devices.
-
 ## Other ways to run it
 
 | Where | Good for |
 | --- | --- |
-| [This computer](docs/DEPLOY.md#this-computer) | Trying it out |
-| [Docker](docs/DEPLOY.md#docker) | A NAS or home server, and Windows |
+| [The app](docs/DEPLOY.md#the-app) | The easy way |
+| [From source](docs/DEPLOY.md#from-source) | Intel Macs, and changing the code |
+| [Docker](docs/DEPLOY.md#docker) | A NAS or home server |
 | [Raspberry Pi or Linux](docs/DEPLOY.md#raspberry-pi-or-linux) | Always on, stays at home |
 | [Tailscale](docs/DEPLOY.md#from-anywhere-with-tailscale) | Your phone from anywhere, nothing public |
 | [Your own server with HTTPS](docs/DEPLOY.md#on-the-internet-with-https) | Always on, no hardware at home |
@@ -62,7 +80,7 @@ All optional. Add them on the web page under **Sources > API keys**.
 | Unsplash | Photos from Unsplash topic, collection, search, profile and photo pages | [unsplash.com/oauth/applications](https://unsplash.com/oauth/applications), copy the *Access Key* |
 | Pexels | Photos from a Pexels search | [pexels.com/api](https://www.pexels.com/api/) |
 
-Keys are saved in `config.json` on the server, which Git ignores, and are never sent back to the browser. You can also set `UNSPLASH_ACCESS_KEY` and `PEXELS_API_KEY` in the environment; then nothing is written to disk.
+Keys are saved in `config.json` on the server and are never sent back to the browser. You can also set `UNSPLASH_ACCESS_KEY` and `PEXELS_API_KEY` in the environment; then nothing is written to disk.
 
 Weather, markets, news, calendars, “On this day”, paintings and the daily photo set need no key.
 
@@ -151,6 +169,8 @@ Issues and pull requests are welcome. `./run-tests.sh` runs everything against t
 | `access.py` | Who may connect: Tailscale devices, Kindle keys |
 | `storage.py` | Validated settings with a backup |
 | `kindle-client/kindledash.koplugin` | The plugin. Raise `VERSION` to offer an update |
+
+To make a release, raise `VERSION` in `server.py`, write `docs/releases/v<version>.md` and push the tag `v<version>`. GitHub builds each app, starts it, checks it and publishes the files.
 
 The plugin asks `GET /frame.png?dev=<id>&nav=<tick|next|prev|up|down|goto:X|pin:X|auto>&have=<etag>` and gets a PNG, or 204 if nothing changed. Headers carry the touch zones, the changed areas and when to ask again. `GET /api/poll?since=<version>` answers as soon as anything changes.
 

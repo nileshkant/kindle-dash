@@ -13,3 +13,6 @@ tools
 deploy
 **/__pycache__
 *.log
+dist
+build
+app.py

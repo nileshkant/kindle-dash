@@ -416,9 +416,13 @@ const lightCard=()=>{
       slider(rows.length>1?"Brightness "+(i+1):"Brightness",r.level,v=>put(i,{level:v})))})):null,
     h("p.hint",{},rows.length?"When the time is over, the light goes back to what it was before. If you change the light yourself, your change stays until the next set time.":"Turn the light up or down at set times, for example in the evening."));
 };
+const connectCard=()=>card(S.devices.length?"Connect another Kindle":"Connect a Kindle",null,
+  h("p",{},"Download the plugin with this server's address already filled in, and copy it to a jailbroken Kindle that has KOReader. The steps are inside."),
+  h("div",{},h("a.btn"+(S.devices.length?"":".main"),{href:"/kindle.zip",download:"KindleDash-Kindle.zip"},"Download for the Kindle")),
+  S.packaged?null:h("p.hint",{},"On this computer you can also plug the Kindle in and run ",h("code",{},"./deploy-to-kindle.sh"),"."));
 views.device=()=>[
   S.devices.length?S.devices.map(d=>card(d.name||(d.plugin==="1.x"?"Kindle (old plugin)":d.id.startsWith("view-")?"Kindle browser":"Kindle"),h("span",{},h("span.dot"+(d.online?".on":"")),d.online?"Online":"Last seen "+ago(d.last_seen)),
-    d.plugin==="1.x"?h("p.state.stale",{},"This Kindle runs the first plugin. Plug it in once and run ./deploy-to-kindle.sh to get instant updates, dark mode and the rest."):
+    d.plugin==="1.x"?h("p.state.stale",{},"This Kindle runs the first plugin. Install the new one once, with the download further down, to get instant updates, dark mode and the rest."):
       d.plugin&&S.plugin_version&&d.plugin!==S.plugin_version&&!d.id.startsWith("view-")?h("p.state.stale",{},`Plugin ${d.plugin} is installed. Version ${S.plugin_version} is ready: open the menu on the Kindle and choose Update.`):null,
     h("div.two",{},
       h("div",{},h("div.hint",{},"Showing"),NAMES[d.screen]||(d.screen==="sleep"?"Good night":"Nothing yet"),d.pin?h("div.hint",{},d.pin==="auto"||d.pin==="smart"?"Rotation chosen on the Kindle":"Pinned on the Kindle"):null),
@@ -430,11 +434,12 @@ views.device=()=>[
     h("div.bar",{},h("input.grow",{type:"text",value:d.name,placeholder:"Name this Kindle, like Desk","aria-label":"Name",maxlength:40,onchange:e=>run(()=>api("/api/devices/"+encodeURIComponent(d.id),{name:e.target.value}),"Saved")}),
       h("button.btn",{type:"button",onclick:()=>run(()=>api("/api/push",{device:d.id}),"Refreshing the Kindle")},"Refresh screen"),
       h("button.btn.quiet",{type:"button",onclick:()=>run(()=>api("/api/devices/"+encodeURIComponent(d.id),{},"DELETE"),"Forgotten")},"Forget")))):
-    card("No Kindle yet",null,h("p",{},"Plug the Kindle into this computer and run ",h("code",{},"./deploy-to-kindle.sh"),". Then open KOReader, Tools, Kindle Dash.")),
+    connectCard(),
   lightCard(),
   privacyCard(),
   card("Open this page on your phone",null,h("div.bar",{style:"gap:18px"},h("img.qr",{src:"/qr.png",alt:"QR code for this page"}),h("div.grow",{style:"display:grid;gap:8px;min-width:190px"},h("div",{},"Scan it, then add the page to your Home Screen for one-tap to-dos."),h("div",{},h("code",{},S.server_url))))),
   card("On the Kindle",null,h("div.rows",{},[["Tap left or right edge, or swipe","Previous or next screen"],["Swipe up or down","Next page or photo"],["Tap a task or habit","Tick it"],["Tap a dashboard section","Open it full screen"],["Tap the top or middle, or hold","Menu"]].map(([a,b])=>h("div.row",{},h("div.grow",{},a),h("div.hint",{style:"text-align:right"},b))))),
+  S.devices.length?connectCard():null,
   h("p.hint",{},`Server ${S.app_version}, plugin ${S.plugin_version}`),
 ];
 

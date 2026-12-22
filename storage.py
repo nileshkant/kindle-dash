@@ -10,6 +10,7 @@ import copy
 import json
 import os
 import re
+import sys
 import shutil
 import threading
 import time
@@ -20,9 +21,23 @@ from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
 BASE_DIR = Path(__file__).resolve().parent
-CONFIG_PATH = Path(os.environ.get("KD_CONFIG_PATH", str(BASE_DIR / "config.json")))
-PHOTOS_DIR = Path(os.environ.get("KD_PHOTOS_DIR", str(BASE_DIR / "photos")))
-CACHE_DIR = Path(os.environ.get("KD_CACHE_DIR", str(BASE_DIR / "cache")))
+PACKAGED = bool(getattr(sys, "frozen", False))  # running as the downloaded one-file app
+
+
+def data_dir() -> Path:
+    """Where settings live: beside the code, or in the user's own folder for the packaged app, which unpacks itself to a temporary one."""
+    if not PACKAGED:
+        return BASE_DIR
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Application Support" / "Kindle Dash"
+    if os.name == "nt":
+        return Path(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming") / "Kindle Dash"
+    return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "kindle-dash"
+
+
+CONFIG_PATH = Path(os.environ.get("KD_CONFIG_PATH") or data_dir() / "config.json")
+PHOTOS_DIR = Path(os.environ.get("KD_PHOTOS_DIR") or data_dir() / "photos")
+CACHE_DIR = Path(os.environ.get("KD_CACHE_DIR") or data_dir() / "cache")
 
 VALID_SCREENS = ("dashboard", "clock", "weather", "agenda", "todos", "habits", "focus",
                  "stocks", "news", "daily", "note", "world", "photo")

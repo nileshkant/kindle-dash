@@ -9,6 +9,7 @@ import unittest
 from common import ROOT, TMP
 
 
+@unittest.skipIf(os.name == "nt", "the shell scripts are for macOS and Linux")
 class Scripts(unittest.TestCase):
     def setUp(self):
         self.kindle = TMP / self.id()

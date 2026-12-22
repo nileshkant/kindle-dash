@@ -15,6 +15,12 @@ class Storage(unittest.TestCase):
         self.path = TMP / f"{self.id()}.json"
         self.store = ConfigStore(self.path)
 
+    def test_packaged_app_keeps_settings_outside_the_program(self):
+        self.assertEqual(storage.data_dir(), storage.BASE_DIR)
+        with mock.patch.object(storage, "PACKAGED", True):
+            self.assertNotIn(storage.BASE_DIR, [storage.data_dir(), *storage.data_dir().parents])
+            self.assertEqual(storage.data_dir().name.lower().replace(" ", "-"), "kindle-dash")
+
     def test_old_config_keeps_every_value(self):
         old = {"city": "Pune", "mode": "photo", "todos": [{"id": "todo-1", "text": "x", "done": True, "priority": "high"}], "unsplash_urls": ["https://e.org/a.jpg"], "stocks": ["^NSEI"]}
         self.path.write_text(json.dumps(old))

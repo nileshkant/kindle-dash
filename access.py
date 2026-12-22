@@ -17,7 +17,8 @@ from typing import Any
 
 KINDLE_ROUTES = {"/frame.png", "/api/poll", "/api/version", "/api/touch", "/api/config", "/plugin/manifest", "/plugin/file"}
 KINDLE_SETTINGS = {"theme"}  # what the plugin's menu can change
-_CLI = ("/opt/homebrew/bin/tailscale", "/usr/local/bin/tailscale", "/usr/bin/tailscale", "/Applications/Tailscale.app/Contents/MacOS/Tailscale")
+_CLI = ("/opt/homebrew/bin/tailscale", "/usr/local/bin/tailscale", "/usr/bin/tailscale", "/Applications/Tailscale.app/Contents/MacOS/Tailscale",
+        "C:/Program Files/Tailscale/tailscale.exe")
 
 
 def tailscale_status() -> dict[str, Any]:

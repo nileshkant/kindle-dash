@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import contextlib
 import hashlib
 import hmac
 import io
@@ -16,11 +17,15 @@ import shutil
 import signal
 import socket
 import subprocess
+import sys
 import tempfile
 import threading
 import time
 import traceback
 import urllib.parse
+import urllib.request
+import webbrowser
+import zipfile
 from datetime import date
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -33,10 +38,10 @@ import renderer
 from access import KINDLE_ROUTES, KINDLE_SETTINGS, Access
 from director import PAIRING, Director, Result
 from fetchers import IMAGE_EXTS, DataHub, explain, geocode_city
-from storage import (BASE_DIR, PHOTOS_DIR, VALID_CLOCK_STYLES, VALID_MODES, VALID_SCREENS, VALID_WIDGETS, ConfigStore, local_now,
+from storage import (BASE_DIR, PACKAGED, PHOTOS_DIR, VALID_CLOCK_STYLES, VALID_MODES, VALID_SCREENS, VALID_WIDGETS, ConfigStore, local_now,
                      parse_quick_todo)
 
-VERSION = "2.3.0"
+VERSION = "2.4.0"
 WEB_DIR = BASE_DIR / "web"
 PLUGIN_DIR = BASE_DIR / "kindle-client" / "kindledash.koplugin"
 MAX_JSON = 1024 * 1024
@@ -153,6 +158,29 @@ def plugin_version() -> str:
         return ""
 
 
+def kindle_zip(url: str = "", token: str = "") -> bytes:
+    """The plugin, ready to copy to a Kindle by hand, with the server's address filled in when it is known.
+
+    There is deliberately no "koreader" folder inside: dragging one onto the Kindle could replace KOReader itself.
+    """
+    steps = ["Kindle Dash for KOReader", "",
+             "1. Plug the Kindle into this computer.",
+             '2. Copy the folder "kindledash.koplugin" into koreader/plugins/ on the Kindle.']
+    if url:
+        steps.append('3. Copy "kindle-dash.conf" to the top level of the Kindle, next to its "documents" folder.')
+    steps += [f"{len(steps) - 1}. Eject the Kindle, restart KOReader and choose Tools > Kindle Dash > Open the dashboard.", "",
+              "The Kindle finds a Kindle Dash server on the same Wi-Fi by itself, after a few seconds. For any other server,",
+              "enter its address in the same menu, under Computer."]
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("READ ME FIRST.txt", "\r\n".join(steps) + "\r\n")
+        for name, path in plugin_files():
+            z.writestr(f"kindledash.koplugin/{name}", path.read_bytes())
+        if url:
+            z.writestr("kindle-dash.conf", f'SERVER_URL="{url}"\n' + (f'TOKEN="{token}"\n' if token else ""))
+    return buf.getvalue()
+
+
 class App:
     """Everything behind the HTTP layer. One instance per process; tests build their own."""
 
@@ -177,6 +205,10 @@ class App:
         host = self.access.name if self.locked and self.access.name else local_ip()
         self.director.server_url = os.environ.get("KD_PUBLIC_URL", "").rstrip("/") or f"http://{host}:{self.port}"
 
+    def kindle_url(self) -> str:
+        """The address a Kindle should use: it is on the Wi-Fi, never on Tailscale."""
+        return os.environ.get("KD_PUBLIC_URL", "").rstrip("/") or f"http://{local_ip()}:{self.port}"
+
     @property
     def locked(self) -> bool:
         return self.store.get()["only_my_devices"]
@@ -200,7 +232,7 @@ class App:
         now = local_now(cfg)
         ring = self.director.ring(cfg, now, cfg["mode"])
         return {
-            "version": self.director.version, "app_version": VERSION, "plugin_version": plugin_version(), "config": safe_config(cfg),
+            "version": self.director.version, "app_version": VERSION, "plugin_version": plugin_version(), "packaged": PACKAGED, "config": safe_config(cfg),
             "status": self.hub.status(cfg), "devices": self.director.list_devices(), "focus": self.director.focus_view(cfg, now.timestamp()),
             "photos": [{"name": p.name, "caption": cfg["photo_caption_text"].get(p.name, "")} for p in self.hub.list_local_photos()],
             "server_url": self.director.server_url, "now": now.isoformat(timespec="seconds"), "today": now.date().isoformat(), "ring": ring,
@@ -487,6 +519,8 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                 self.qr()
             elif path.startswith("/photos/"):
                 self.photo(path[len("/photos/"):])
+            elif path == "/kindle.zip":
+                self.send(kindle_zip(app.kindle_url(), app.token), "application/zip", headers={"Content-Disposition": 'attachment; filename="KindleDash-Kindle.zip"'})
             elif path == "/plugin/manifest":
                 rows = [f"VERSION {plugin_version()}"]
                 rows += [f"FILE {name} {hashlib.md5(p.read_bytes()).hexdigest()} {p.stat().st_size}" for name, p in plugin_files()]
@@ -785,7 +819,7 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
 
 class Server(ThreadingHTTPServer):
     daemon_threads = True
-    allow_reuse_address = True
+    allow_reuse_address = os.name != "nt"  # on Windows this would let two servers share one port
     request_queue_size = 64
 
     def handle_error(self, request: Any, client_address: Any) -> None:
@@ -800,13 +834,40 @@ def serve(app: App, host: str, port: int) -> Server:
     return server
 
 
+def already_running(port: int) -> bool:
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/health", timeout=3) as r:
+            return json.load(r).get("app") == "kindle-dash"
+    except (OSError, ValueError):
+        return False
+
+
+def keep_unpacked(folder: Path, stop: threading.Event, every: float = 3600) -> None:
+    """The one-file app unpacks to the system's temporary folder, where files unused for days are deleted. Keep ours in use."""
+    while True:
+        for path in folder.rglob("*"):
+            with contextlib.suppress(OSError):
+                os.utime(path)
+        if stop.wait(every):
+            return
+
+
 def main() -> None:
     host, port = os.environ.get("HOST", "0.0.0.0"), int(os.environ.get("PORT", "8080"))
+    browser = PACKAGED and os.environ.get("KD_NO_BROWSER") != "1"
+    if PACKAGED and already_running(port):
+        print(f"Kindle Dash is already running: http://localhost:{port}/")
+        if browser:
+            webbrowser.open(f"http://localhost:{port}/")
+        return
     app = App()
     try:
         server = serve(app, host, port)
     except OSError as exc:
-        raise SystemExit(f"Cannot listen on port {port}: {exc.strerror}. Is Kindle Dash already running? Set PORT=8081 to use another port.") from None
+        problem = f"Cannot listen on port {port}: {exc.strerror}. Is Kindle Dash already running? Set PORT=8081 to use another port."
+        if browser and sys.stdin and sys.stdin.isatty():  # started with a double click: keep the window open long enough to read
+            input(problem + "\nPress Enter to close.")
+        raise SystemExit(problem) from None
 
     def stop(*_: Any) -> None:
         threading.Thread(target=server.shutdown, daemon=True).start()
@@ -816,6 +877,12 @@ def main() -> None:
     print(f"Kindle Dash {VERSION}")
     print(f"  On this computer : http://localhost:{app.port}/")
     print(f"  From your phone  : {app.director.server_url}/", flush=True)
+    if PACKAGED:
+        threading.Thread(target=keep_unpacked, args=(BASE_DIR, threading.Event()), daemon=True).start()
+        print(f"  Your settings    : {app.store.path.parent}")
+        print("Keep this window open. Close it to stop Kindle Dash.", flush=True)
+    if browser:
+        webbrowser.open(f"http://localhost:{app.port}/")
     if app.token and len(app.token) < 16:
         print("  KD_TOKEN is short. If this server is on the internet, use at least 16 characters: openssl rand -hex 24", flush=True)
     server.serve_forever()

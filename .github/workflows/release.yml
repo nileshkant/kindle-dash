@@ -1,0 +1,67 @@
+name: Release
+# A tag such as v2.4.0 builds, tests and publishes the downloads. Started by hand, it only builds and tests them.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { name: macOS, os: macos-latest }
+          - { name: Windows, os: windows-latest }
+          # Debian 12 has an older C library than the runners, so the app also starts on older systems and Raspberry Pi OS.
+          - { name: Linux, os: ubuntu-latest, container: "python:3.13-slim-bookworm" }
+          - { name: Linux arm64, os: ubuntu-24.04-arm, container: "python:3.13-slim-bookworm" }
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container }}
+    steps:
+      - uses: actions/checkout@v4
+      - if: ${{ !matrix.container }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - if: ${{ matrix.container }}
+        run: apt-get update -q && apt-get install -yq --no-install-recommends binutils fonts-dejavu-core fonts-liberation fonts-noto-core
+      - run: python -m pip install -q -r requirements.txt -r tools/requirements-build.txt
+      - run: python tools/build.py
+      - shell: bash
+        run: python tools/smoke.py dist/KindleDash-* smoke-${{ runner.os }}-${{ runner.arch }}.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KindleDash-${{ runner.os }}-${{ runner.arch }}
+          path: dist/KindleDash-*
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: smoke-${{ runner.os }}-${{ runner.arch }}
+          path: smoke-*.png
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m pip install -q -r requirements.txt
+      - name: The tag must match the version in the code
+        run: test "$GITHUB_REF_NAME" = "v$(python -c 'import server; print(server.VERSION)')"
+      - run: python tools/build.py kindle
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: KindleDash-*
+          path: dist
+          merge-multiple: true
+      - run: cd dist && sha256sum KindleDash-* > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - run: gh release create "$GITHUB_REF_NAME" dist/KindleDash-* dist/SHA256SUMS.txt --title "Kindle Dash ${GITHUB_REF_NAME#v}" --notes-file "docs/releases/$GITHUB_REF_NAME.md" --verify-tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

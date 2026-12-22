@@ -26,19 +26,20 @@ FILL = 238     # card background
 PAPER = 255
 
 _MAC = "/System/Library/Fonts/"
+_WIN = "C:/Windows/Fonts/"
 _DJV = "/usr/share/fonts/truetype/dejavu/"
 _LIB = "/usr/share/fonts/truetype/liberation/"
 
 FONT_CANDIDATES: dict[str, list[tuple[str, int]]] = {
-    "regular": [(_MAC + "Avenir Next.ttc", 7), (_MAC + "HelveticaNeue.ttc", 0), (_LIB + "LiberationSans-Regular.ttf", 0), (_DJV + "DejaVuSans.ttf", 0)],
-    "medium": [(_MAC + "Avenir Next.ttc", 5), (_MAC + "HelveticaNeue.ttc", 10), (_LIB + "LiberationSans-Regular.ttf", 0), (_DJV + "DejaVuSans.ttf", 0)],
-    "demi": [(_MAC + "Avenir Next.ttc", 2), (_MAC + "HelveticaNeue.ttc", 1), (_LIB + "LiberationSans-Bold.ttf", 0), (_DJV + "DejaVuSans-Bold.ttf", 0)],
-    "bold": [(_MAC + "Avenir Next.ttc", 0), (_MAC + "HelveticaNeue.ttc", 1), (_LIB + "LiberationSans-Bold.ttf", 0), (_DJV + "DejaVuSans-Bold.ttf", 0)],
-    "heavy": [(_MAC + "Avenir Next.ttc", 8), (_MAC + "HelveticaNeue.ttc", 9), (_LIB + "LiberationSans-Bold.ttf", 0), (_DJV + "DejaVuSans-Bold.ttf", 0)],
-    "serif": [(_MAC + "Supplemental/Baskerville.ttc", 0), (_LIB + "LiberationSerif-Regular.ttf", 0), (_DJV + "DejaVuSerif.ttf", 0)],
-    "serif_demi": [(_MAC + "Supplemental/Baskerville.ttc", 4), (_LIB + "LiberationSerif-Bold.ttf", 0), (_DJV + "DejaVuSerif-Bold.ttf", 0)],
-    "serif_bold": [(_MAC + "Supplemental/Baskerville.ttc", 1), (_LIB + "LiberationSerif-Bold.ttf", 0), (_DJV + "DejaVuSerif-Bold.ttf", 0)],
-    "serif_italic": [(_MAC + "Supplemental/Baskerville.ttc", 2), (_LIB + "LiberationSerif-Italic.ttf", 0), (_DJV + "DejaVuSerif.ttf", 0)],
+    "regular": [(_MAC + "Avenir Next.ttc", 7), (_MAC + "HelveticaNeue.ttc", 0), (_WIN + "segoeui.ttf", 0), (_LIB + "LiberationSans-Regular.ttf", 0), (_DJV + "DejaVuSans.ttf", 0)],
+    "medium": [(_MAC + "Avenir Next.ttc", 5), (_MAC + "HelveticaNeue.ttc", 10), (_WIN + "segoeui.ttf", 0), (_LIB + "LiberationSans-Regular.ttf", 0), (_DJV + "DejaVuSans.ttf", 0)],
+    "demi": [(_MAC + "Avenir Next.ttc", 2), (_MAC + "HelveticaNeue.ttc", 1), (_WIN + "seguisb.ttf", 0), (_LIB + "LiberationSans-Bold.ttf", 0), (_DJV + "DejaVuSans-Bold.ttf", 0)],
+    "bold": [(_MAC + "Avenir Next.ttc", 0), (_MAC + "HelveticaNeue.ttc", 1), (_WIN + "segoeuib.ttf", 0), (_LIB + "LiberationSans-Bold.ttf", 0), (_DJV + "DejaVuSans-Bold.ttf", 0)],
+    "heavy": [(_MAC + "Avenir Next.ttc", 8), (_MAC + "HelveticaNeue.ttc", 9), (_WIN + "seguibl.ttf", 0), (_LIB + "LiberationSans-Bold.ttf", 0), (_DJV + "DejaVuSans-Bold.ttf", 0)],
+    "serif": [(_MAC + "Supplemental/Baskerville.ttc", 0), (_WIN + "georgia.ttf", 0), (_LIB + "LiberationSerif-Regular.ttf", 0), (_DJV + "DejaVuSerif.ttf", 0)],
+    "serif_demi": [(_MAC + "Supplemental/Baskerville.ttc", 4), (_WIN + "georgiab.ttf", 0), (_LIB + "LiberationSerif-Bold.ttf", 0), (_DJV + "DejaVuSerif-Bold.ttf", 0)],
+    "serif_bold": [(_MAC + "Supplemental/Baskerville.ttc", 1), (_WIN + "georgiab.ttf", 0), (_LIB + "LiberationSerif-Bold.ttf", 0), (_DJV + "DejaVuSerif-Bold.ttf", 0)],
+    "serif_italic": [(_MAC + "Supplemental/Baskerville.ttc", 2), (_WIN + "georgiai.ttf", 0), (_LIB + "LiberationSerif-Italic.ttf", 0), (_DJV + "DejaVuSerif.ttf", 0)],
 }
 
 # Tried in order for any character the primary face has no glyph for (₹, Devanagari, CJK, arrows…).
@@ -52,6 +53,7 @@ FALLBACKS: list[tuple[str, int, int]] = [
     (_MAC + "Hiragino Sans GB.ttc", 0, 2),
     (_MAC + "Supplemental/Arial Unicode.ttf", 0, 0),
     (_MAC + "Apple Symbols.ttf", 0, 0),
+    *((_WIN + name, 0, 0) for name in ("Nirmala.ttc", "Nirmala.ttf", "YuGothR.ttc", "msyh.ttc", "malgun.ttf", "seguisym.ttf")),
     (_DJV + "DejaVuSans.ttf", 0, 0),
     ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 0, 0),
     *((f"/usr/share/fonts/truetype/noto/NotoSans{script}-Regular.ttf", 0, 0) for script in ("Devanagari", "Kannada", "Telugu", "Tamil", "Bengali", "Arabic", "Symbols2")),
