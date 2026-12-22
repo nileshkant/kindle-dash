@@ -19,6 +19,16 @@ ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "dist"
 NOTE = "Kindle Dash {v}\n\nStart the app and leave its window open. Its web page opens by itself: http://localhost:8080/\nHelp: https://github.com/nileshkant/kindle-dash\n"
 
+KINDLE_NOTE = """Kindle Dash for KOReader
+
+1. Plug the Kindle into the computer.
+2. Copy the folder "kindledash.koplugin" into koreader/plugins/ on the Kindle.
+3. Eject the Kindle, restart KOReader and choose Tools > Kindle Dash > Open the dashboard.
+
+The Kindle finds the Kindle Dash app on the same Wi-Fi by itself, after a few seconds.
+For a server elsewhere, enter its address in the same menu, under Computer.
+"""
+
 
 def version() -> str:
     sys.path.insert(0, str(ROOT))
@@ -27,10 +37,13 @@ def version() -> str:
 
 
 def kindle() -> Path:
-    sys.path.insert(0, str(ROOT))
-    import server
+    """There is deliberately no "koreader" folder inside: dragging one onto the Kindle could replace KOReader itself."""
     out = DIST / "KindleDash-Kindle.zip"
-    out.write_bytes(server.kindle_zip())
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("READ ME FIRST.txt", KINDLE_NOTE.replace("\n", "\r\n"))
+        for path in sorted((ROOT / "kindle-client/kindledash.koplugin").iterdir()):
+            if not path.name.startswith("."):
+                z.write(path, f"kindledash.koplugin/{path.name}")
     return out
 
 

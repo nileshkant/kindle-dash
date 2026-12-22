@@ -16,6 +16,11 @@ from typing import Any, Callable
 
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
+try:
+    import uharfbuzz as hb
+except ImportError:  # no ready-made package for this computer: such text is still drawn, only less well
+    hb = None
+
 # The panel shows 16 grays: every constant is a multiple of 17 so it maps to exactly one of them.
 INK = 0
 SOFT = 68      # secondary text
@@ -57,6 +62,11 @@ FALLBACKS: list[tuple[str, int, int]] = [
     (_DJV + "DejaVuSans.ttf", 0, 0),
     ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 0, 0),
     *((f"/usr/share/fonts/truetype/noto/NotoSans{script}-Regular.ttf", 0, 0) for script in ("Devanagari", "Kannada", "Telugu", "Tamil", "Bengali", "Arabic", "Symbols2")),
+]
+# A traditional, high-contrast Devanagari beside the serif Latin of headlines.
+SERIF_FALLBACKS: list[tuple[str, int, int]] = [
+    (_MAC + "Supplemental/ITFDevanagari.ttc", 4, 1),
+    ("/usr/share/fonts/truetype/noto/NotoSerifDevanagari-Regular.ttf", 0, 0),
 ]
 _EMOJI_FONT = _MAC + "Apple Color Emoji.ttc"
 _EMOJI_STRIKE = 160
@@ -106,22 +116,84 @@ def _is_emoji(ch: str) -> bool:
     return cp >= 0x1F000 or 0x2600 <= cp <= 0x27BF or cp in (0x2B50, 0x2B55, 0x231A, 0x231B, 0x23F0, 0x23F3)
 
 
-_APOSTROPHE = re.compile(r"(?<=\w)'(?=\w|\s|$)")  # typeset don't as don’t
+_OPENING = re.compile(r"(?:(?<=[\s(\[“])|^)'(?=\S)")
+_CLOSING = re.compile(r"(?<=\S)'")  # also the apostrophe in don't
+
+
+_JOINERS = "\u200c\u200d"
+_COMPLEX = re.compile("[\u0590-\u109f\u1780-\u18af\ua8e0-\ua8ff\ufb1d-\ufdff\ufe70-\ufefc]")
+
+
+def is_complex(text: str) -> bool:
+    """True for scripts whose letters change shape or order next to each other."""
+    return _COMPLEX.search(text) is not None
+
+
+def leading_for(text: str, leading: float) -> float:
+    """Signs above and below the letters need more room between lines than Latin text."""
+    return max(leading, 1.32) if is_complex(text) else leading
+
+
+def _cut(text: str, i: int) -> int:
+    """Move a cut to the left until it no longer separates a letter from its signs."""
+    while 0 < i < len(text) and (unicodedata.category(text[i])[0] == "M" or text[i] in _JOINERS or text[i - 1] in _JOINERS
+                                 or unicodedata.combining(text[i - 1]) == 9):
+        i -= 1
+    return i
+
+
+class Shaped:
+    """A font at one size, laid out and drawn by HarfBuzz."""
+
+    def __init__(self, path: str, index: int, size: int) -> None:
+        self.font = hb.Font(hb.Face(hb.Blob.from_file_path(path), index))
+        self.font.scale = (size * 64, size * 64)
+
+    def _shape(self, text: str) -> Any:
+        buf = hb.Buffer()
+        buf.add_str(text)
+        buf.guess_segment_properties()
+        hb.shape(self.font, buf)
+        return buf
+
+    @lru_cache(maxsize=4096)
+    def getlength(self, text: str) -> float:
+        return sum(p.x_advance for p in self._shape(text).glyph_positions) / 64
+
+    def draw(self, img: Image.Image, x: float, y: float, text: str, fill: int) -> None:
+        buf, pen, at = self._shape(text), hb.RasterDraw(), 0
+        pen.scale_factor = (64, 64)
+        for glyph, pos in zip(buf.glyph_infos, buf.glyph_positions):
+            pen.transform = (1, 0, 0, 1, at + pos.x_offset, pos.y_offset)
+            pen.draw_glyph(self.font, glyph.codepoint)
+            at += pos.x_advance
+        out = pen.render()
+        box = out.extents
+        if box.width and box.height:
+            mask = Image.frombytes("L", (box.width, box.height), out.buffer, "raw", "L", box.stride, -1)
+            img.paste(fill, (round(x) + box.x_origin, round(y) - box.y_origin - box.height), mask)
+
+
+@lru_cache(maxsize=256)
+def _shaped(path: str, index: int, size: int) -> Shaped:
+    return Shaped(path, index, size)
 
 
 def clean_text(text: Any) -> str:
     """Drop control / zero-width characters and collapse whitespace."""
-    out = []
+    out: list[str] = []
     for ch in str(text or ""):
         if ch in "\t\n\r":
             out.append(" ")
+        elif ch in _JOINERS and out and is_complex(out[-1]):
+            out.append(ch)  # these choose between two spellings in Indic and Persian text
         elif ch in "\u200d\ufe0e\ufe0f\u20e3" or 0x1F3FB <= ord(ch) <= 0x1F3FF:
             continue
         elif unicodedata.category(ch) in ("Cc", "Cf", "Cs", "Co", "Cn"):
             continue
         else:
             out.append(ch)
-    return _APOSTROPHE.sub("’", " ".join("".join(out).split()))
+    return _CLOSING.sub("’", _OPENING.sub("‘", " ".join("".join(out).split())))
 
 
 @lru_cache(maxsize=8192)
@@ -135,8 +207,11 @@ def _face_for(style: str, ch: str) -> tuple[str, int] | str | None:
     if ord(ch) >= 0x1F000 and Path(_EMOJI_FONT).exists():
         return "emoji"
     bold = style in ("demi", "bold", "heavy", "serif_demi", "serif_bold")
-    for path, regular, heavy in FALLBACKS:
+    for path, regular, heavy in (SERIF_FALLBACKS if style.startswith("serif") else []) + FALLBACKS:
         idx = heavy if bold else regular
+        if bold:
+            other = path.replace("-Regular.", "-Bold.").replace("Nirmala.ttf", "NirmalaB.ttf")
+            path = other if Path(other).exists() else path
         if _has_glyph(path, idx, ch):
             return path, idx
     if _is_emoji(ch) and Path(_EMOJI_FONT).exists():
@@ -151,6 +226,9 @@ def _runs(style: str, size: int, text: str) -> tuple[tuple[Any, str], ...]:
         return ((get_font(style, size), text),)
     runs: list[list[Any]] = []
     for ch in text:
+        if runs and is_complex(runs[-1][1]) and (ch in _JOINERS or unicodedata.category(ch)[0] == "M"):
+            runs[-1][1] += ch  # a sign belongs to the letter before it
+            continue
         face = _face_for(style, ch)
         if face is None and _primary(style) is not None:
             continue
@@ -162,6 +240,8 @@ def _runs(style: str, size: int, text: str) -> tuple[tuple[Any, str], ...]:
     for face, chunk in runs:
         if face == "emoji":
             out.append(("emoji", chunk))
+        elif face and hb and is_complex(chunk):
+            out.append((_shaped(face[0], face[1], size), chunk))
         else:
             out.append((_load(face[0], face[1], size) if face else get_font(style, size), chunk))
     return tuple(out)
@@ -187,10 +267,11 @@ def _emoji_glyph(ch: str, size: int) -> Image.Image | None:
 
 @lru_cache(maxsize=8192)
 def text_width(text: str, style: str, size: int, track: int = 0) -> int:
-    total = 0.0
+    total, spaced = 0.0, 0
     for font, chunk in _runs(style, size, text):
+        spaced += 0 if isinstance(font, Shaped) else len(chunk)
         total += len(chunk) * size * 1.12 if font == "emoji" else font.getlength(chunk)
-    return math.ceil(total + track * max(0, len(text) - 1))
+    return math.ceil(total + track * max(0, spaced - 1))
 
 
 def truncate(text: str, style: str, size: int, max_w: int) -> str:
@@ -203,7 +284,7 @@ def truncate(text: str, style: str, size: int, max_w: int) -> str:
             lo = mid
         else:
             hi = mid - 1
-    return text[:lo].rstrip(" ,.;:-–—") + "…"
+    return text[:_cut(text, lo)].rstrip(" ,.;:-–—") + "…"
 
 
 def wrap(text: str, style: str, size: int, max_w: int, max_lines: int = 99) -> list[str]:
@@ -228,6 +309,7 @@ def wrap(text: str, style: str, size: int, max_w: int, max_lines: int = 99) -> l
         cut = len(word)
         while cut > 1 and text_width(word[:cut], style, size) > max_w:
             cut -= 1
+        cut = _cut(word, cut) or cut
         cur = word[:cut]
         if word[cut:]:
             words.insert(0, word[cut:])
@@ -271,6 +353,9 @@ class Canvas:
                     if glyph:
                         self.img.paste(glyph.convert("L"), (round(x), round(y - size * 0.84)), glyph.getchannel("A"))
                     x += size * 1.12
+            elif isinstance(font, Shaped):
+                font.draw(self.img, x, y, chunk, fill)
+                x += font.getlength(chunk)
             elif track:
                 for ch in chunk:
                     self.d.text((round(x), y), ch, font=font, fill=fill, anchor="ls")
@@ -289,7 +374,7 @@ class Canvas:
         """Draw a wrapped paragraph whose first baseline is y. Returns the y of the next baseline."""
         for line in wrap(text, style, size, max_w, max_lines):
             self.text(x, y, line, style, size, fill=fill, align=align)
-            y += round(size * leading)
+            y += round(size * leading_for(text, leading))
         return y
 
     def label(self, x: float, y: float, text: str, size: int = 27, fill: int = INK, align: str = "l") -> int:

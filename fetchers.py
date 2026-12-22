@@ -10,6 +10,8 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import socket
+import ipaddress
 import random
 import re
 import shutil
@@ -77,6 +79,34 @@ def http_get(url: str, headers: dict[str, str] | None = None, timeout: float = 1
     if len(data) > MAX_DOWNLOAD:
         raise ValueError("response too large")
     return data
+
+
+def _public(url: str) -> bool:
+    """Links inside a feed are written by strangers: never let them reach into the home network."""
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        return False
+    try:
+        found = socket.getaddrinfo(parts.hostname, parts.port or 443, type=socket.SOCK_STREAM)
+        return bool(found) and all(ipaddress.ip_address(a[4][0].split("%")[0]).is_global for a in found)
+    except (OSError, ValueError):
+        return False
+
+
+class _PublicRedirects(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req: Any, fp: Any, code: int, msg: str, headers: Any, newurl: str) -> Any:
+        if not _public(newurl):
+            raise ValueError("redirected to a private address")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def http_public(url: str, limit: int, timeout: float = 12) -> bytes:
+    """At most the first `limit` bytes of a page or picture on the public internet."""
+    url = urllib.parse.quote(url, safe="%/:=&?~#+!$,;'@()*[]")
+    if not _public(url):
+        raise ValueError("not a public address")
+    with urllib.request.build_opener(_PublicRedirects).open(urllib.request.Request(url, headers={"User-Agent": USER_AGENT}), timeout=timeout) as resp:
+        return resp.read(limit)
 
 
 _UNSPLASH_HOSTS = {"unsplash.com", "www.unsplash.com"}
@@ -293,6 +323,27 @@ def parse_quote(raw: dict[str, Any], symbol: str) -> dict[str, Any]:
     }
 
 
+NEWS_PICTURES = 20  # stories, from the top, that get a picture
+_NO_PICTURE: dict[str, float] = {}  # path → when to try again
+
+
+def _save_picture(data: bytes, path: Path) -> bool:
+    """Keep a modest JPEG of a news picture; False for icons and banners."""
+    with Image.open(io.BytesIO(data)) as src:
+        if src.width < 200 or src.height < 110 or not 0.4 < src.width / src.height < 3:
+            return False
+        src.draft("RGB", (1600, 1600))
+        img = src.convert("RGBA")
+    img.thumbnail((1200, 1200))
+    flat = Image.new("RGB", img.size, "white")
+    flat.paste(img, mask=img.getchannel("A"))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(f".{threading.get_ident()}.tmp")
+    flat.save(tmp, "JPEG", quality=86)
+    tmp.replace(path)
+    return True
+
+
 class DataHub:
     def __init__(self, on_fill: Callable[[str], None] | None = None, persist: bool = True) -> None:
         PHOTOS_DIR.mkdir(parents=True, exist_ok=True)
@@ -347,6 +398,56 @@ class DataHub:
         digest = hashlib.sha256(f"{feed['url']}|{feed['name']}".encode()).hexdigest()[:16]
         return self.cache.get(f"feed:{digest}", lambda: feeds.parse_feed(http_get(feed["url"], timeout=15), feed["name"]), 1200)
 
+    # --- pictures for the news ----------------------------------------------------
+    @staticmethod
+    def _article(item: dict[str, Any]) -> str:
+        """The story's own page. Google News links lead to a page of Google's, whose only picture is its logo."""
+        link = item.get("link") or ""
+        return "" if (urllib.parse.urlsplit(link).hostname or "").endswith("news.google.com") else link
+
+    def _with_pictures(self, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Add the path of each picture that is already here, and fetch the missing ones in the background, all at once."""
+        out, missing = [], []
+        for i, item in enumerate(items):
+            key = item.get("image") or self._article(item)
+            path = self._photo_path(key, "news") if key else None
+            here = path is not None and path.exists()
+            out.append({**item, "picture": str(path)} if here else item)
+            if path and not here and i < NEWS_PICTURES and _NO_PICTURE.get(str(path), 0) < time.time():
+                missing.append((item, path))
+        if missing:
+            digest = hashlib.sha256("|".join(str(p) for _, p in missing).encode()).hexdigest()[:16]
+            self.cache.get(f"pictures:{digest}", lambda: self._fetch_pictures(missing), 6 * 3600)
+        return out
+
+    def _fetch_pictures(self, missing: list[tuple[dict[str, Any], Path]]) -> int:
+        def preview(item: dict[str, Any]) -> str:
+            if not self._article(item) or item.get("image") and not item.get("small"):
+                return ""
+            try:
+                found = feeds.page_picture(http_public(item["link"], 1_000_000).decode("utf-8", "replace"))
+                return urllib.parse.urljoin(item["link"], found) if found else ""
+            except Exception:
+                return ""
+
+        def fetch(job: tuple[tuple[dict[str, Any], Path], str]) -> bool:
+            (item, path), found = job
+            for url in (found if previews.count(found) == 1 else "", item.get("image")):  # the same one for several stories is a logo
+                try:
+                    if url and _save_picture(http_public(url, 12_000_000, 20), path):
+                        return True
+                except Exception:
+                    continue
+            _NO_PICTURE[str(path)] = time.time() + 6 * 3600
+            return False
+
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            previews = list(pool.map(preview, [item for item, _ in missing]))
+            done = sum(pool.map(fetch, zip(missing, previews)))
+        for old in sorted((CACHE_DIR / "news").glob("*.jpg"), key=lambda p: p.stat().st_mtime)[:-300]:
+            old.unlink(missing_ok=True)
+        return done
+
     def _history(self, cfg: dict[str, Any]) -> Entry:
         now = local_now(cfg)
         url = f"https://en.wikipedia.org/api/rest_v1/feed/onthisday/selected/{now:%m/%d}"
@@ -387,7 +488,7 @@ class DataHub:
             data["agenda"] = events
             data["agenda_ready"] = any(e.value is not None for e in found["agenda"])
         if "news" in found:
-            data["news"] = feeds.merge_news([e.value for e in found["news"] if e.value])
+            data["news"] = self._with_pictures(feeds.merge_news([e.value for e in found["news"] if e.value]))
         data["history"] = (found["history"][0].value or []) if "history" in found else []
         return data
 
@@ -608,7 +709,8 @@ class DataHub:
             rows.append(row("calendar", c["name"] or "Calendar", e, f"{len(e.value)} events in the next month" if e.value is not None else "", c["id"]))
         for f in cfg["feeds"]:
             e = self._feed(f)
-            rows.append(row("feed", f["name"] or "Feed", e, f"{len(e.value)} headlines" if e.value is not None else "", f["id"]))
+            plain = bool(e.value) and not any(i.get("image") or self._article(i) for i in e.value)
+            rows.append(row("feed", f["name"] or "Feed", e, f"{len(e.value)} headlines" + (". This feed has no pictures" if plain else "") if e.value is not None else "", f["id"]))
         source = self._photo_source(cfg)
         names = {"local": "your uploads", "gphotos": "Google Photos album", "pexels": "Pexels", "urls": "image links", "art": "The Met, open access", "picsum": "Unsplash via Picsum"}
         entry = self._photo_entry(cfg)

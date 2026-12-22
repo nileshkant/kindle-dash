@@ -135,7 +135,7 @@ Any service that builds a `Dockerfile` will do. It needs:
 
 You need a jailbroken Kindle with [KOReader](https://koreader.rocks).
 
-**On any system:** on the web page, open the **Kindle** tab and press **Download for the Kindle**. The zip holds the plugin, the server's address (and the token, if you set one, so keep the file to yourself) and a short note that says where each part goes. A [plain copy of the plugin](https://github.com/nileshkant/kindle-dash/releases/latest/download/KindleDash-Kindle.zip) is on the release page too.
+**On any system:** download [KindleDash-Kindle.zip](https://github.com/nileshkant/kindle-dash/releases/latest/download/KindleDash-Kindle.zip), unzip it and copy the folder `kindledash.koplugin` into `koreader/plugins/` on the Kindle. The Kindle finds a server on the same Wi-Fi by itself.
 
 **With the source code,** plug the Kindle in over USB and run this on a Mac:
 

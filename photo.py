@@ -14,7 +14,7 @@ from storage import CACHE_DIR
 
 Image.MAX_IMAGE_PIXELS = 120_000_000
 _PIPELINE = "3"  # bump to invalidate prepared images on disk
-_KEEP_ON_DISK = 240
+_KEEP_ON_DISK = 500
 
 
 def _smart_center(img: Image.Image, w: int, h: int) -> tuple[float, float]:
@@ -94,7 +94,7 @@ def _prepare(path: Path, w: int, h: int, tone: str, fit: str, dither: bool) -> I
 class PhotoCache:
     """Memory LRU in front of prepared PNGs on disk: a photo is only ever processed once per setting."""
 
-    def __init__(self, slots: int = 8) -> None:
+    def __init__(self, slots: int = 16) -> None:
         self._mem: OrderedDict[str, Image.Image] = OrderedDict()
         self._slots = slots
         self._lock = threading.Lock()

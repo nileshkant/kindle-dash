@@ -50,6 +50,7 @@ class Device:
     screen: str = ""
     page: int = 0
     photo: int = 0
+    story: int = 0
     pin: str | None = None          # "auto", "smart" or a screen, chosen on the Kindle; None follows the web admin
     light: int | None = None        # front light in percent, as the Kindle last reported it
     light_set: int = 0              # the level asked for with the slider in the web admin,
@@ -265,11 +266,25 @@ class Director:
     def quiet(cfg: dict[str, Any], now: datetime) -> bool:
         return cfg["quiet_enabled"] and in_window(now, cfg["quiet_start"], cfg["quiet_end"])
 
+    @staticmethod
+    def turns(cfg: dict[str, Any], screen: str) -> bool:
+        """Screens that bring something new by themselves when their time is up."""
+        return screen == "photo" or screen == "news" and cfg["news_layout"] == "single"
+
+    @staticmethod
+    def _turn(d: Device) -> None:
+        if d.screen == "photo":
+            d.photo += 1
+        else:
+            d.page += 1
+
     def _show(self, d: Device, screen: str, ts: float) -> None:
         if screen != d.screen:
             if screen == "photo" and d.etag:
                 d.photo += 1  # every visit brings the next photo
-            d.page = 0
+            if d.screen == "news":
+                d.story = d.page + 1
+            d.page = d.story if screen == "news" and self.store.get()["news_layout"] == "single" else 0  # and the next story
         d.screen, d.since = screen, ts
 
     def advance(self, d: Device, nav: str, cfg: dict[str, Any], now: datetime) -> None:
@@ -308,6 +323,8 @@ class Director:
             verb = "tick"
         if verb in ("goto", "pin") and arg in VALID_SCREENS:
             self._show(d, arg, ts)
+            if arg == "news":
+                d.page = 0  # asked for by hand: start with the latest
             d.pin = arg if verb == "pin" else d.pin
             d.hold_until = 0.0 if verb == "pin" else ts + max(HOLD, self.dwell(cfg, arg))
             return
@@ -342,15 +359,15 @@ class Director:
         if mode in VALID_SCREENS:
             if d.screen != mode:
                 self._show(d, mode, ts)
-            elif mode == "photo" and due:
-                d.photo += 1
+            elif self.turns(cfg, mode) and due:
+                self._turn(d)
                 d.since = ts
         elif d.screen not in ring:
             self._show(d, ring[0], ts)
         elif due and verb == "tick":
             nxt = ring[(ring.index(d.screen) + 1) % len(ring)]
-            if nxt == d.screen == "photo":
-                d.photo += 1
+            if nxt == d.screen and self.turns(cfg, nxt):
+                self._turn(d)
             self._show(d, nxt, ts)
 
     def push(self, screen: str | None, dev_id: str | None = None, minutes: int = 10) -> int:
@@ -529,7 +546,7 @@ class Director:
         if d.hold_until > ts:
             if leaving:
                 waits.append(d.hold_until - ts)
-        elif rotating or mode == "photo":
+        elif rotating or self.turns(cfg, d.screen):
             waits.append(d.since + self.dwell(cfg, d.screen) - ts)
         if cfg["theme"] == "schedule":
             waits += [_until(now, cfg["dark_start"]), _until(now, cfg["dark_end"])]

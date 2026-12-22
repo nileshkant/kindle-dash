@@ -173,5 +173,75 @@ class Unsplash(unittest.TestCase):
                 self.hub._load_urls([page], "k")
 
 
+
+class NewsPictures(unittest.TestCase):
+    PAGE = b"<html><head><meta content='https://pics.example/%s.jpg?a=1&amp;b=2' property=\"og:image\"></head>"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        for name, value in (("CACHE_DIR", Path(tmp.name)), ("_NO_PICTURE", {}), ("http_public", self.get)):
+            patch = mock.patch.object(fetchers, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.hub = object.__new__(fetchers.DataHub)
+        self.hub.cache = SWRCache()
+        self.calls = []
+
+    def get(self, url, limit, timeout=12):
+        self.calls.append(url)
+        if "news.example" in url:
+            return self.PAGE % (b"logo" if "plain" in url else url[-1].encode())
+        if "gone" in url:
+            raise OSError
+        buf = io.BytesIO()
+        Image.effect_noise((40, 40) if "icon" in url else (640, 360), 60).save(buf, "JPEG")
+        return buf.getvalue()
+
+    def test_picture_in_the_feed(self):
+        def first(inner, ns='xmlns:media="http://search.yahoo.com/mrss/"'):
+            return feeds.parse_feed(f"<rss {ns}><channel><title>T</title><item><title>A</title><link>https://news.example/a</link>{inner}</item></channel></rss>".encode())[0]
+        big, tiny = '<media:content url="https://p.example/b.jpg" medium="image" width="900"/>', '<media:thumbnail url="https://p.example/s.jpg" width="100"/>'
+        self.assertEqual((first(tiny + big)["image"], first(tiny + big)["small"]), ("https://p.example/b.jpg", False))
+        self.assertEqual((first(tiny)["image"], first(tiny)["small"]), ("https://p.example/s.jpg", True))
+        self.assertEqual(first('<enclosure url="https://p.example/e.jpg" type="image/jpeg"/>')["image"], "https://p.example/e.jpg")
+        self.assertEqual(first('<enclosure url="https://p.example/e.mp3" type="audio/mpeg"/>')["image"], "")
+        self.assertEqual(first('<media:content url="https://p.example/v.mp4" type="video/mp4"/>')["image"], "")
+        self.assertEqual(first("<description>&lt;img src='https://t.example/x.gif' width='1'&gt;&lt;img src='https://p.example/d.jpg'&gt;</description>")["image"], "https://p.example/d.jpg")
+        self.assertEqual(first('<media:content url="file:///etc/passwd" medium="image"/>')["image"], "")
+        self.assertEqual(first("")["link"], "https://news.example/a")
+
+    def test_google_news_names_the_paper(self):
+        got = feeds.parse_feed(b"<rss><channel><title>G</title><item><title>Rain - The Paper</title><source url='https://x'>The Paper</source>"
+                         b"<description>&lt;a href='x'&gt;Rain&lt;/a&gt; The Paper</description></item></channel></rss>")[0]
+        self.assertEqual((got["title"], got["source"], got["summary"]), ("Rain", "The Paper", ""))
+
+    def fill(self, items):
+        self.hub._with_pictures(items)
+        self.hub.cache.settle(list(self.hub.cache._entries.values()), 10)
+        return [Path(i["picture"]).exists() if i.get("picture") else False for i in self.hub._with_pictures(items)]
+
+    def test_feed_first_then_the_article_and_never_a_logo(self):
+        story = lambda link, image="", small=False: {"title": link, "link": "https://" + link, "image": image, "small": small}
+        items = [story("news.example/1"), story("news.example/2", "https://pics.example/own.jpg"), story("news.example/3", "https://pics.example/thumb.jpg", True),
+                 story("news.example/plain4"), story("news.example/plain5"), story("news.google.com/rss/articles/x"), story("news.example/7", "https://pics.example/icon.jpg"),
+                 story("news.example/8", "https://pics.example/gone.jpg")]
+        self.assertEqual(self.fill(items), [True, True, True, False, False, False, False, False])
+        self.assertIn("https://pics.example/1.jpg?a=1&b=2", self.calls)
+        self.assertNotIn("https://news.example/2", self.calls, "the feed already had a good picture")
+        self.assertNotIn("https://pics.example/thumb.jpg", self.calls, "the article has a larger one")
+        self.assertFalse([u for u in self.calls if "google" in u or "logo" in u])
+        self.assertNotIn("picture", items[0], "cached stories must stay as they were")
+        before = len(self.calls)
+        self.fill(items)
+        self.assertEqual(len(self.calls), before, "nothing is fetched twice")
+
+    def test_feeds_cannot_reach_the_home_network(self):
+        for url in ("http://127.0.0.1:8080/api/state", "http://192.168.1.1/", "http://[::1]/", "file:///etc/hosts", "http://169.254.169.254/x"):
+            self.assertFalse(fetchers._public(url), url)
+        with self.assertRaises(ValueError):
+            fetchers._PublicRedirects().redirect_request(None, None, 302, "", {}, "http://192.168.1.1/")
+
+
 if __name__ == "__main__":
     unittest.main()

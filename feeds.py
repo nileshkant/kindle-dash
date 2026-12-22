@@ -241,6 +241,43 @@ def _feed_time(value: str | None) -> float:
     return (dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)).timestamp()
 
 
+def _feed_picture(el: ET.Element) -> tuple[str, bool]:
+    """The best picture a story carries and whether it is only a thumbnail, or ("", False)."""
+    found: list[tuple[int, str]] = []
+    markup = ""
+    for c in el.iter():
+        tag = c.tag.rsplit("}", 1)[-1].lower() if isinstance(c.tag, str) else ""
+        url, kind = c.get("url") or "", f"{c.get('medium') or ''} {c.get('type') or ''}"
+        if url and (tag == "thumbnail" or tag in ("content", "enclosure") and ("image" in kind or not kind.strip() and re.search(r"\.(jpe?g|png|webp)\b", url, re.I))):
+            width = c.get("width") or ""
+            found.append((int(width) if width.isdigit() else 0 if tag == "thumbnail" else 600, url))
+        elif tag in ("description", "summary", "encoded", "content"):
+            markup += c.text or ""
+    if not found:
+        for img in re.findall(r"<img\b[^>]*>", markup if "<img" in markup else html.unescape(markup), re.I):
+            src = re.search(r"""\bsrc\s*=\s*["']([^"']+)""", img, re.I)
+            if src and not re.search(r"""\b(?:width|height)\s*=\s*["']?[01]\b""", img, re.I):  # not a tracking pixel
+                found.append((600, html.unescape(src[1])))
+                break
+    if not found:
+        return "", False
+    width, url = max(found, key=lambda f: f[0])
+    larger = re.sub(r"(//ichef\.bbci\.co\.uk/ace/\w+)/240/", r"\1/976/", url)  # the BBC lists only its smallest size
+    if larger != url:
+        width, url = 976, larger
+    return (url.strip(), width < 480) if url.strip().startswith(("http://", "https://")) else ("", False)
+
+
+def page_picture(page: str) -> str:
+    """The preview picture an article's web page names for links to it."""
+    for tag in re.findall(r"<meta\b[^>]*>", page, re.I):
+        if re.search(r"""\b(?:property|name)\s*=\s*["'](?:og:image(?::secure_url|:url)?|twitter:image)["']""", tag, re.I):
+            got = re.search(r"""\bcontent\s*=\s*(?:"([^"]+)"|'([^']+)')""", tag, re.I)
+            if got:
+                return html.unescape(got[1] or got[2]).strip()
+    return ""
+
+
 def parse_feed(data: bytes, source: str = "", limit: int = 25) -> list[dict[str, Any]]:
     if b"<!ENTITY" in data[:20000]:
         raise ValueError("feed uses custom XML entities; refusing to parse")
@@ -274,12 +311,20 @@ def parse_feed(data: bytes, source: str = "", limit: int = 25) -> list[dict[str,
         if not headline:
             continue
         summary = _plain(content(child(el, "description", "summary", "encoded", "content")))
-        if summary.startswith("Article URL:"):  # Hacker News puts only links here
+        paper = _plain(content(child(el, "source")))
+        if paper and headline.endswith(" - " + paper):  # Google News: "Headline - Newspaper"
+            headline = headline[:-len(paper) - 3]
+        else:
+            paper = ""
+        if summary.startswith("Article URL:") or summary.lower().startswith(headline.lower()):  # only links, or the headline again
             summary = ""
+        link = next((c.get("href") or c.text or "" for c in el if name(c) == "link" and c.get("rel", "alternate") == "alternate"), "").strip()
+        image, small = _feed_picture(el)
         items.append({
             "title": headline[:300],
-            "summary": "" if summary.lower() == headline.lower() else summary[:600],
-            "source": title[:40],
+            "summary": summary[:600],
+            "source": (paper or title)[:40],
+            "link": link, "image": image, "small": small,
             "time": _feed_time(content(child(el, "pubdate", "published", "updated", "date"))),
         })
         if len(items) >= limit:

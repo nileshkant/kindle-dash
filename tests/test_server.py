@@ -7,7 +7,6 @@ import os
 import threading
 import time
 import unittest
-import zipfile
 from unittest import mock
 
 from PIL import Image
@@ -132,19 +131,6 @@ class Http(unittest.TestCase):
         done.set()
         server.keep_unpacked(folder, done)
         self.assertGreater(page.stat().st_atime, 1e9)
-
-    def test_files_for_the_kindle(self):
-        self.app.token = "a-long-enough-token"
-        self.assertEqual(self.call("GET", "/kindle.zip")[0], 401)
-        z = zipfile.ZipFile(io.BytesIO(self.call("GET", "/kindle.zip", headers={"X-Kindle-Token": self.app.token})[2]))
-        names = z.namelist()
-        self.assertFalse([n for n in names if n.startswith(("koreader", "documents"))], "could replace a folder on the Kindle")
-        self.assertLessEqual({"kindledash.koplugin/main.lua", "kindledash.koplugin/VERSION", "kindle-dash.conf", "READ ME FIRST.txt"}, set(names))
-        conf = z.read("kindle-dash.conf").decode()
-        self.assertRegex(conf, r'^SERVER_URL="http://[\d.]+:\d+"\nTOKEN="a-long-enough-token"\n$')
-        plain = zipfile.ZipFile(io.BytesIO(server.kindle_zip()))
-        self.assertNotIn("kindle-dash.conf", plain.namelist())
-        self.assertIn("3. Eject", plain.read("READ ME FIRST.txt").decode())
 
     def test_token_login(self):
         self.app.token = "a-long-enough-token"

@@ -21,7 +21,7 @@ from PIL import Image
 
 import photo as photos
 import qr
-from eink import (FAINT, FILL, INK, MUTE, PAPER, RULE, SOFT, Canvas, clean_text, encode_png, fit_size, invert, text_width,
+from eink import (FAINT, FILL, INK, MUTE, PAPER, RULE, SOFT, Canvas, clean_text, encode_png, fit_size, invert, is_complex, leading_for, text_width,
                   to_16_gray, truncate, wrap)
 from feeds import quote_for
 from storage import habit_streak
@@ -44,6 +44,7 @@ class Frame:
     screen: str = ""
     pages: int = 1
     touch: list[dict[str, Any]] = field(default_factory=list)
+    dark: bool = False
     next_change: int = 0  # seconds until this frame would look different; 0 = only when data changes
 
     @property
@@ -64,6 +65,14 @@ class Frame:
 
     def tap(self, action: str, x1: float, y1: float, x2: float, y2: float) -> None:
         self.touch.append({"action": action, "x1": max(0, int(x1)), "y1": max(0, int(y1)), "x2": min(self.w, int(x2)), "y2": min(self.h, int(y2))})
+
+    def picture(self, path: str | None, x: float, y: float, w: float, h: float) -> bool:
+        """Draw a photograph inside a screen. False when there is none."""
+        img = photos.CACHE.get(Path(path), round(w), round(h), "auto", "fill", self.cfg["photo_dither"]) if path else None
+        if img is None:
+            return False
+        self.c.img.paste(invert(img) if self.dark else img, (round(x), round(y)))  # dark mode inverts the finished frame
+        return True
 
     def paginate(self, items: list[Any], per_page: int) -> list[Any]:
         per_page = max(1, per_page)
@@ -497,10 +506,13 @@ def _dash_widget(f: Frame, name: str, compact: bool) -> Widget | None:
             for i, it in enumerate(items[:rows]):
                 if i:
                     c.rule(x, y + i * 104, x + w)
-                lines = wrap(clean_text(it["title"]), "serif_demi", 35, int(w), 2)
-                base = y + i * 104 + (46 if len(lines) == 2 else 64)
+                title = clean_text(it["title"])
+                tw = 140 if f.picture(it.get("picture"), x + w - 116, y + i * 104 + 13, 116, 80) else 0
+                lines = wrap(title, "serif_demi", 35, int(w - tw), 2)
+                gap = round(35 * leading_for(title, 1.17))
+                base = y + i * 104 + (88 - gap if len(lines) == 2 else 64)
                 for k, line in enumerate(lines):
-                    c.text(x, base + k * 41, line, "serif_demi", 35)
+                    c.text(x, base + k * gap, line, "serif_demi", 35)
 
         return Widget(headlines, 46, 104, min(4, len(items)), 1)
 
@@ -1040,6 +1052,57 @@ def draw_agenda(f: Frame) -> None:
 
 # --- news -----------------------------------------------------------------------------
 
+def byline(f: Frame, it: dict[str, Any]) -> str:
+    when = ""
+    if it["time"]:
+        at = datetime.fromtimestamp(it["time"], f.now.tzinfo)
+        when = fmt_time(at, f.cfg) if at.date() == f.now.date() else rel_day(at.date(), f.now.date())
+    return "  ·  ".join(p for p in (clean_text(it["source"]), when) if p)
+
+
+def largest(text: str, style: str, w: float, h: float, sizes: range) -> tuple[int, list[str], float]:
+    """The biggest size at which the text fits the space without breaking a word: (size, lines, line height)."""
+    longest = max(text.split(), key=lambda word: text_width(word, style, 100), default="")
+    for size in sizes:
+        gap = size * leading_for(text, 1.1)
+        if text_width(longest, style, size) <= w:
+            lines = wrap(text, style, size, int(w))
+            if len(lines) * gap <= h:
+                return size, lines, gap
+    size = sizes[-1]
+    gap = size * leading_for(text, 1.1)
+    return size, wrap(text, style, size, int(w), max(1, int(h // gap))), gap
+
+
+def draw_story(f: Frame, items: list[dict[str, Any]]) -> None:
+    """One story, as large as the page allows, to be read from across the room."""
+    c, m = f.c, f.m
+    it = f.paginate(items[:20], 1)[0]
+    bottom, title = footer(f) - 10, clean_text(it["title"])
+    # Large words matter most: the picture gives way until they fit.
+    for part in ((620, 500, 0) if f.land else (560, 440, 320, 0)):
+        if part and not it.get("picture"):
+            continue
+        x, top = (part + 48 if part and f.land else m), (m - 10 if f.land or not part else part + 26)
+        w, first = f.w - m - x, top + 74
+        size, lines, gap = largest(title, "serif_bold", w, bottom - first, range(156, 56, -4))
+        if size >= (92 if f.land else 104) or not part:
+            break
+    if part:
+        f.picture(it["picture"], 0, 0, part if f.land else f.w, f.h - 90 if f.land else part)
+    c.text(x, top + 40, byline(f, it), "bold", 38, fill=SOFT, max_w=int(w))
+    room, summary = bottom - first - len(lines) * gap, clean_text(it["summary"])
+    small = 50 * leading_for(summary, 1.25)
+    more = min(6, int((room - 30) // small)) if summary else 0
+    more = more if more >= 2 else 0
+    y = first + (0 if part or more else room * 0.3) + size * (0.98 if is_complex(title) else 0.86)
+    for line in lines:
+        c.text(x, y, line, "serif_bold", size)
+        y += gap
+    if more:
+        c.para(x, y - size * 0.86 + 62, summary, "serif", 50, int(w), more, 1.25, fill=SOFT)
+
+
 def draw_news(f: Frame) -> None:
     c, m, now = f.c, f.m, f.now
     items = f.data.get("news") or []
@@ -1050,6 +1113,8 @@ def draw_news(f: Frame) -> None:
         empty_state(f, "Fetching headlines…" if ready else "Your own front page",
                     "They will appear here in a moment." if ready else "Scan to choose newspapers, blogs or any RSS feed.", "sources")
         return
+    if f.cfg["news_layout"] == "single":
+        return draw_story(f, items)
     y = 122
     c.text(f.w / 2, y, "The Daily Page", "serif_bold", 92, align="c")
     c.rule(m, y + 34, f.w - m, INK, 5)
@@ -1059,24 +1124,26 @@ def draw_news(f: Frame) -> None:
     c.text(f.w - m, y + 82, names, "serif_italic", 32, fill=SOFT, align="r", max_w=f.w // 2)
     c.rule(m, y + 104, f.w - m, INK, 2)
     top = y + 104
-    shown = f.paginate(items, 6 if f.land else 5)
+    pictures = any(it.get("picture") for it in items)
+    shown = f.paginate(items, 6 if f.land else 4 if pictures else 5)
     bottom = footer(f)
 
-    def byline(it: dict[str, Any]) -> str:
-        when = ""
-        if it["time"]:
-            at = datetime.fromtimestamp(it["time"], now.tzinfo)
-            when = fmt_time(at, f.cfg) if at.date() == now.date() else rel_day(at.date(), now.date())
-        return "  ·  ".join(p for p in (clean_text(it["source"]), when) if p)
-
-    lead = next((it for it in shown[:3] if it["summary"]), shown[0])  # a story with a standfirst leads better
+    # A story with a picture and a standfirst leads better.
+    lead = max(shown[:3], key=lambda it: 2 * bool(it.get("picture")) + bool(it["summary"]))
     rest = [it for it in shown if it is not lead]
     lw = 640 if f.land else f.w - 2 * m
-    size = next((s for s in ((92, 82, 74) if not f.land else (84, 76, 70)) if len(wrap(clean_text(lead["title"]), "serif_bold", s, lw, 9)) <= 3), 70)
-    ly = c.para(m, top + 92, clean_text(lead["title"]), "serif_bold", size, lw, 6 if f.land else 4, 1.1)
-    c.text(m, ly - 14, byline(lead), "medium", 27, fill=MUTE, max_w=lw)
+    title, ph = clean_text(lead["title"]), 330 if f.land else 370
+    hindi = is_complex(title)  # its signs rise above the letters, so it needs more room
+    has_picture = f.picture(lead.get("picture"), m, top + 24, lw, ph)
+    sizes = (60, 54, 48) if has_picture and f.land else (72, 64, 58) if has_picture else (84, 76, 70) if f.land else (92, 82, 74, 66)
+    size = next((s for s in sizes if len(wrap(title, "serif_bold", s, lw, 9)) <= (2 if has_picture and not f.land else 3)), sizes[-1])
+    ly = c.para(m, top + (24 + ph + size + (22 if hindi else 8) if has_picture else 92), title, "serif_bold", size, lw, 3 if has_picture else 6 if f.land else 4, 1.1)
+    if hindi:
+        ly -= round(size * (leading_for(title, 1.1) - 1.1))
+    c.text(m, ly - 14, byline(f, lead), "medium", 27, fill=MUTE, max_w=lw)
     if lead["summary"]:
-        lines = max(0, min(12 if f.land else 4, int((bottom - ly - 40) // 48)))
+        room = bottom - ly - 40 - (0 if f.land or not has_picture else len(rest) * 150)
+        lines = max(0, min(12 if f.land else 2 if has_picture else 4, int(room // (38 * leading_for(lead["summary"], 1.25)))))
         if lines:
             ly = c.para(m, ly + 44, clean_text(lead["summary"]), "serif", 38, lw, lines, 1.25, fill=SOFT)
     if not rest:
@@ -1092,13 +1159,22 @@ def draw_news(f: Frame) -> None:
         if i or not f.land:
             c.rule(x, ty, x + w)
         size = 38 if f.land or rh < 150 else 42 if rh < 190 else 48
-        lines = wrap(clean_text(it["title"]), "serif_demi", size, int(w), 2)
-        block = len(lines) * size * 1.14 + 38
-        yy = ty + (rh - block) / 2 + size * 0.86
+        th = min(rh - 28, 150)
+        tw = th * (1.2 if f.land else 1.5)
+        tw = tw + 24 if f.picture(it.get("picture"), x + w - tw, ty + (rh - th) / 2, tw, th) else 0
+        title = clean_text(it["title"])
+        while True:
+            lines = wrap(title, "serif_demi", size, int(w - tw), 2)
+            gap = size * leading_for(title, 1.14)
+            block = len(lines) * gap + 38
+            if block <= rh - 12 or size <= 32:
+                break
+            size -= 2
+        yy = ty + (rh - block) / 2 + size * (0.98 if is_complex(title) else 0.86)
         for line in lines:
             c.text(x, yy, line, "serif_demi", size)
-            yy += size * 1.14
-        c.text(x, yy + 4, byline(it), "medium", 26, fill=MUTE, max_w=int(w))
+            yy += gap
+        c.text(x, yy + (-6 if is_complex(title) else 4), byline(f, it), "medium", 26, fill=MUTE, max_w=int(w - tw))
 
 
 # --- daily quote + history ---------------------------------------------------------------
@@ -1428,7 +1504,7 @@ def render(screen: str, cfg: dict[str, Any], data: dict[str, Any], now: datetime
            server_url: str = "") -> tuple[Image.Image, dict[str, Any]]:
     size = (HEIGHT, WIDTH) if orientation == "landscape" else (WIDTH, HEIGHT)
     img = Image.new("L", size, PAPER)
-    f = Frame(Canvas(img), cfg, now, data, page=page, device=device or {}, focus=focus, photo=photo, server_url=server_url, screen=screen)
+    f = Frame(Canvas(img), cfg, now, data, page=page, device=device or {}, focus=focus, photo=photo, server_url=server_url, screen=screen, dark=dark)
     SCREENS[screen](f)
     img = to_16_gray(img)
     if screen == "sleep" or dark and screen != "photo":  # photos keep their real tones in dark mode

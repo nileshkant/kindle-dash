@@ -45,6 +45,23 @@ class Directing(unittest.TestCase):
         self.assertEqual(self.screen("stay", after=5), "dashboard")
         self.assertEqual(self.screen(after=130), "photo")
 
+    def test_big_stories_turn_by_themselves(self):
+        page = lambda *a, **kw: self.go(*a, **kw).meta["page"]
+        self.store.update({"mode": "news", "news_layout": "single"})
+        first = self.go()
+        self.assertEqual((first.meta["page"], first.meta["pages"]), (0, 20))
+        self.assertLess(first.wait, 62)
+        self.assertEqual([page(after=20), page(after=45), page(after=61)], [0, 1, 2])
+        self.assertEqual([page("down"), page(after=60), page(after=65)], [3, 3, 4], "a swipe holds the story for two minutes")
+        self.assertEqual(page("goto:news"), 0)
+        self.store.update({"news_layout": "page"})
+        self.assertEqual([page("goto:news"), page(after=200), page(after=61)], [0, 0, 0])
+
+    def test_each_visit_brings_the_next_story(self):
+        self.store.update({"playlist": ["news", "clock"], "news_layout": "single"})
+        seen = [(r.meta["screen"], r.meta["page"]) for r in [self.go()] + [self.go(after=61) for _ in range(4)]]
+        self.assertEqual([p for s, p in seen if s == "news"], [0, 1, 2])
+
     def test_previous_wraps(self):
         self.go()
         self.assertEqual(self.screen("prev"), "weather")

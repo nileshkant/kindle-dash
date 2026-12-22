@@ -58,9 +58,11 @@ def demo_data() -> dict:
     for symbol, name, price, pct, series in (("ACME", "Acme Corporation", 342.01, 1.26, [30, 32, 31, 35, 34, 38, 41]), ("GLOBEX", "Globex", 118.4, -0.84, [50, 49, 51, 47, 46, 44, 45]),
                                              ("INITECH", "Initech", 27.95, 0.31, [20, 21, 20, 20, 22, 21, 22]), ("HOOLI", "Hooli", 903.2, 2.1, [60, 58, 63, 66, 65, 70, 74])):
         stocks.append(dict(symbol=symbol, label=symbol, name=name, price=price, change=price * pct / 100, change_pct=pct, currency_symbol="$", series=series, session=[0, 0], high=price * 1.01, low=price * 0.98))
-    headlines = [("City opens its first car-free quarter after a ten-year plan", "Shops report busier streets, and the bus network now reaches every corner of the old town."),
+    headlines = [("Hokusai’s gamecocks go on show at the town museum", "The print comes out of storage for the first time in thirty years."),
+                 ("City opens its first car-free quarter after a ten-year plan", "Shops report busier streets, and the bus network now reaches every corner of the old town."),
                  ("Researchers map a coral reef with a fleet of paper-thin robots", "The devices drift with the current and dissolve within a month."),
-                 ("Night trains return to the coast this summer", "Three routes start in July, with bicycles welcome on all of them."), ("A library that lends tools turns ten", ""),
+                 ("A library that lends tools turns ten", ""), ("पहाड़ों में फिर चली पुरानी छोटी रेल", ""),
+                 ("Night trains return to the coast this summer", "Three routes start in July, with bicycles welcome on all of them."),
                  ("Bakers revive a wheat that almost disappeared", ""), ("Amateur astronomers spot a new comet", ""), ("Why the best notebooks are the boring ones", "")]
     return dict(weather=dict(temp=18.4, feels_like=17, condition="Partly cloudy", icon="partly", wind=11, wind_unit="km/h", humidity=62, units="C", hours=hours, days=days, city="London", fetched_at=NOW.timestamp()),
                 stocks=stocks, agenda_ready=True,
@@ -87,6 +89,8 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     photo = dict(path=str(Path(sys.argv[2]).resolve()), caption=sys.argv[3] if len(sys.argv) > 3 else "") if len(sys.argv) > 2 else None
     cfg, data = demo_config(), demo_data()
+    if photo:
+        data["news"][0]["picture"] = photo["path"]
     made = {}
 
     def shot(name: str, screen: str, **kw) -> None:
@@ -99,6 +103,7 @@ def main() -> None:
         shot(screen, screen)
     for style in storage.VALID_CLOCK_STYLES:
         shot(f"clock-{style}", "clock", cfg={"clock_style": style})
+    shot("news-big", "news", cfg={"news_layout": "single"})
     shot("dashboard-dark", "dashboard", dark=True)
     shot("dashboard-landscape", "dashboard", orientation="landscape")
     if photo:

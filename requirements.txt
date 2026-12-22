@@ -1,3 +1,5 @@
 Pillow>=10.1
 python-dateutil>=2.8
 tzdata
+# Joins letters correctly in Hindi, Tamil, Arabic, Thai and similar scripts. Without it they are drawn one by one.
+uharfbuzz>=0.57; python_version >= "3.11" and platform_machine != "armv7l" and platform_machine != "armv6l"

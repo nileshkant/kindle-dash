@@ -10,7 +10,7 @@ Turn an old, jailbroken Kindle into a live desk display: clock, weather, calenda
 - **Touch works.** Tick a task on the Kindle and it is ticked on your phone, and the other way round.
 - **Changes appear almost at once,** and only the part of the screen that changed is redrawn.
 - **Yours.** No account, no tracking, no cloud needed. You can use it without a single API key.
-- **Small.** One file to download, or Python and three packages. No database.
+- **Small.** One file to download, or Python and four packages. No database.
 
 ## Quick start
 
@@ -26,8 +26,8 @@ You need a jailbroken Kindle with KOReader, and a computer on the same Wi-Fi.
    | Linux, 64-bit ARM such as a Raspberry Pi | [KindleDash-Linux-arm64.tar.gz](https://github.com/nileshkant/kindle-dash/releases/latest/download/KindleDash-Linux-arm64.tar.gz) |
 
    Your computer will warn you, because the app is not signed by Apple or Microsoft: [how to open it](docs/DEPLOY.md#the-app).
-2. **Put the plugin on the Kindle.** On the web page, open the **Kindle** tab and press **Download for the Kindle**. Unzip it and follow the short note inside.
-3. **Restart KOReader** and choose **Tools > Kindle Dash > Open the dashboard**.
+2. **Put the plugin on the Kindle.** Download [KindleDash-Kindle.zip](https://github.com/nileshkant/kindle-dash/releases/latest/download/KindleDash-Kindle.zip), unzip it and copy the folder `kindledash.koplugin` into `koreader/plugins/` on the Kindle.
+3. **Restart KOReader** and choose **Tools > Kindle Dash > Open the dashboard**. The Kindle finds the computer by itself.
 
 After this first time, plugin updates install over Wi-Fi.
 
@@ -95,7 +95,7 @@ Weather, markets, news, calendars, “On this day”, paintings and the daily ph
 | To-do, Habits | Tick them on the Kindle or the web page |
 | Focus timer | Work and break rounds, with controls on the Kindle |
 | Markets | Prices and five-day trend from Yahoo Finance |
-| News | A front page made from RSS or Atom feeds |
+| News | A front page with pictures, made from RSS or Atom feeds, or one big story at a time to read from across the room |
 | Quote of the day | With “On this day” from Wikipedia |
 | Note | A message for whoever walks past |
 | World & countdowns | Other cities, and days until something |
@@ -110,6 +110,10 @@ Weather, markets, news, calendars, “On this day”, paintings and the daily ph
 Every screen also works sideways:
 
 <img src="docs/images/dashboard-landscape.png" alt="Dashboard in landscape" width="560">
+
+News can show one story at a time, in letters you can read from across the room:
+
+<img src="docs/images/news-big.png" alt="One news story filling the screen" width="300">
 
 They can rotate, change by time of day, or stay on one. The page also has dark mode (always, after sunset or at set times), quiet hours and a time per screen.
 
@@ -138,7 +142,7 @@ A screen reached by swiping stays for two minutes. One picked from the menu stay
 
 ## Privacy
 
-Settings, photos and calendar addresses stay on the computer that runs the server. The server contacts only the sources you use.
+Settings, photos and calendar addresses stay on the computer that runs the server. The server contacts only the sources you use. For news pictures that includes the web pages of the stories shown.
 
 **Only my devices** (Kindle tab, Privacy) refuses everyone except this computer, devices signed in to your own [Tailscale](https://tailscale.com) account, and Kindles that hold a key. A Kindle already in use collects its key by itself; press **Add a Kindle** for another one. **Forget** takes a Kindle's key away. With this on, open the page from your phone through its Tailscale address, at home or away. Traffic between the Kindle and the computer is protected only by your Wi-Fi password. Do not share the port with `tailscale funnel` or a router port forward.
 

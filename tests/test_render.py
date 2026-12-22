@@ -64,6 +64,62 @@ class Rendering(unittest.TestCase):
                         else:
                             self.assertLess(left[1][0] if fmt == "12h" else digits, 54 + 640 + 24)
 
+    def test_news_pictures(self):
+        data = sample_data()
+        for i, it in enumerate(data["news"]):
+            it["title"] = "केंद्रीय मंत्री ने विद्यार्थियों को पुरस्कार दिए और नई किताबें भी बाँटीं" if i % 2 else it["title"]
+            if i % 3 != 1:
+                it["picture"] = str(picture(TMP / f"news{i}.jpg", (800, 450)))
+        data["news"][2]["picture"] = str(TMP / "missing.jpg")
+        for orientation, box in (("portrait", (60, 250, 1012, 620)), ("landscape", (60, 250, 700, 580))):
+            for page in (0, 1):
+                light, meta = draw("news", data=data, orientation=orientation, page=page)
+                self.check(light, meta, orientation)
+            light, dark = (draw("news", data=data, orientation=orientation, dark=d)[0] for d in (False, True))
+            self.assertIsNone(ImageChops.difference(light.crop(box), dark.crop(box)).getbbox(), "photographs are not negatives in dark mode")
+            draw("dashboard", rich_config(dashboard_widgets=["news"]), data, orientation=orientation)
+
+    def test_one_big_story_fits(self):
+        real, cfg, base = renderer.Canvas.text, rich_config(news_layout="single"), sample_data()["news"][0]
+        titles = ("Rain", "A headline of ordinary length about a town and its new library", "केंद्रीय मंत्री ने विद्यार्थियों को पुरस्कार दिए और नई किताबें भी बाँटीं",
+                  "Internationalisierungsbestrebungen are " + "long " * 50, "")
+        for orientation, w, h in (("portrait", 1072, 1448), ("landscape", 1448, 1072)):
+            for title in titles:
+                for pic in (None, str(picture(TMP / "big.jpg", (800, 450)))):
+                    sizes = []
+
+                    def text(c, x, y, s, style="regular", size=36, **kw):
+                        if style in ("serif", "serif_bold"):
+                            sizes.append(size)
+                            self.assertLessEqual(x + renderer.text_width(s, style, size), w - 50)
+                            self.assertLess(y, h - 80)
+                        return real(c, x, y, s, style, size, **kw)
+
+                    with self.subTest(orientation=orientation, title=title[:12], pic=bool(pic)), mock.patch.object(renderer.Canvas, "text", text):
+                        self.check(*draw("news", cfg, {**sample_data(), "news": [{**base, "title": title, "summary": "More words. " * 30, "picture": pic}]}, orientation=orientation), orientation)
+                        if title in titles[:3]:
+                            self.assertGreaterEqual(sizes[0], 92)
+
+    def test_news_lines_do_not_overlap(self):
+        real, data = renderer.Canvas.text, sample_data()
+        for title in ("केंद्रीय मंत्री ने विद्यार्थियों को पुरस्कार दिए और नई किताबें भी बाँटीं", "A headline that is long enough to need two whole lines on the page"):
+            for pictures in (False, True):
+                for orientation in ("portrait", "landscape"):
+                    news = [{**it, "title": title, **({"picture": str(picture(TMP / "n.jpg", (800, 450)))} if pictures else {})} for it in data["news"]]
+                    rows = []
+
+                    def text(c, x, y, s, style="regular", size=36, **kw):
+                        if y > 330:
+                            rows.append((x, y, size))
+                        return real(c, x, y, s, style, size, **kw)
+
+                    with self.subTest(title=title[:9], pictures=pictures, orientation=orientation), mock.patch.object(renderer.Canvas, "text", text):
+                        draw("news", data={**data, "news": news}, orientation=orientation)
+                        for x in {r[0] for r in rows}:
+                            column = sorted(r[1:] for r in rows if r[0] == x)
+                            for (y1, _), (y2, size) in zip(column, column[1:]):
+                                self.assertGreaterEqual(y2 - y1, size * 0.9)
+
     def test_time_in_words(self):
         for hm, want in {(16, 8): ["It’s", "ten past", "four"], (23, 58): ["It’s", "midnight"], (12, 1): ["It’s", "noon"], (11, 45): ["It’s", "quarter to", "twelve"], (3, 0): ["It’s", "three", "o’clock"]}.items():
             self.assertEqual(renderer.time_in_words(NOW.replace(hour=hm[0], minute=hm[1])), want)

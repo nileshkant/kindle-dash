@@ -5,7 +5,6 @@
 
 from __future__ import annotations
 
-import io
 import json
 import os
 import subprocess
@@ -14,7 +13,6 @@ import tarfile
 import tempfile
 import time
 import urllib.request
-import zipfile
 from pathlib import Path
 
 PORT = "8137"
@@ -56,7 +54,6 @@ def main() -> None:
         for screen in ("dashboard", "clock", "daily", "world"):
             assert get(f"/frame.png?preview=1&screen={screen}")[:4] == b"\x89PNG", screen
         assert b"FILE main.lua" in get("/plugin/manifest")
-        assert "kindledash.koplugin/main.lua" in zipfile.ZipFile(io.BytesIO(get("/kindle.zip"))).namelist()
         for _ in range(20):  # weather proves that HTTPS certificates and time zones work
             weather = next(s for s in json.loads(get("/api/state"))["status"] if s["kind"] == "weather")
             if weather["state"] != "loading":
@@ -64,7 +61,7 @@ def main() -> None:
             time.sleep(1)
         assert weather["state"] == "ok", weather
         print("weather:", weather["detail"])
-        req = urllib.request.Request(URL + "/api/todos", json.dumps({"text": "Saved"}).encode(), {"Content-Type": "application/json"})
+        req = urllib.request.Request(URL + "/api/todos", json.dumps({"text": "Saved: केंद्रीय विद्यार्थियों की किताबें"}).encode(), {"Content-Type": "application/json"})
         assert urllib.request.urlopen(req, timeout=10).status == 201
         saved = [p for p in home.rglob("config.json")]
         assert len(saved) == 1 and "Saved" in saved[0].read_text(encoding="utf-8"), saved

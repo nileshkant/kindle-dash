@@ -25,7 +25,6 @@ import traceback
 import urllib.parse
 import urllib.request
 import webbrowser
-import zipfile
 from datetime import date
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -158,29 +157,6 @@ def plugin_version() -> str:
         return ""
 
 
-def kindle_zip(url: str = "", token: str = "") -> bytes:
-    """The plugin, ready to copy to a Kindle by hand, with the server's address filled in when it is known.
-
-    There is deliberately no "koreader" folder inside: dragging one onto the Kindle could replace KOReader itself.
-    """
-    steps = ["Kindle Dash for KOReader", "",
-             "1. Plug the Kindle into this computer.",
-             '2. Copy the folder "kindledash.koplugin" into koreader/plugins/ on the Kindle.']
-    if url:
-        steps.append('3. Copy "kindle-dash.conf" to the top level of the Kindle, next to its "documents" folder.')
-    steps += [f"{len(steps) - 1}. Eject the Kindle, restart KOReader and choose Tools > Kindle Dash > Open the dashboard.", "",
-              "The Kindle finds a Kindle Dash server on the same Wi-Fi by itself, after a few seconds. For any other server,",
-              "enter its address in the same menu, under Computer."]
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr("READ ME FIRST.txt", "\r\n".join(steps) + "\r\n")
-        for name, path in plugin_files():
-            z.writestr(f"kindledash.koplugin/{name}", path.read_bytes())
-        if url:
-            z.writestr("kindle-dash.conf", f'SERVER_URL="{url}"\n' + (f'TOKEN="{token}"\n' if token else ""))
-    return buf.getvalue()
-
-
 class App:
     """Everything behind the HTTP layer. One instance per process; tests build their own."""
 
@@ -205,10 +181,6 @@ class App:
         host = self.access.name if self.locked and self.access.name else local_ip()
         self.director.server_url = os.environ.get("KD_PUBLIC_URL", "").rstrip("/") or f"http://{host}:{self.port}"
 
-    def kindle_url(self) -> str:
-        """The address a Kindle should use: it is on the Wi-Fi, never on Tailscale."""
-        return os.environ.get("KD_PUBLIC_URL", "").rstrip("/") or f"http://{local_ip()}:{self.port}"
-
     @property
     def locked(self) -> bool:
         return self.store.get()["only_my_devices"]
@@ -232,7 +204,7 @@ class App:
         now = local_now(cfg)
         ring = self.director.ring(cfg, now, cfg["mode"])
         return {
-            "version": self.director.version, "app_version": VERSION, "plugin_version": plugin_version(), "packaged": PACKAGED, "config": safe_config(cfg),
+            "version": self.director.version, "app_version": VERSION, "plugin_version": plugin_version(), "config": safe_config(cfg),
             "status": self.hub.status(cfg), "devices": self.director.list_devices(), "focus": self.director.focus_view(cfg, now.timestamp()),
             "photos": [{"name": p.name, "caption": cfg["photo_caption_text"].get(p.name, "")} for p in self.hub.list_local_photos()],
             "server_url": self.director.server_url, "now": now.isoformat(timespec="seconds"), "today": now.date().isoformat(), "ring": ring,
@@ -519,8 +491,6 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                 self.qr()
             elif path.startswith("/photos/"):
                 self.photo(path[len("/photos/"):])
-            elif path == "/kindle.zip":
-                self.send(kindle_zip(app.kindle_url(), app.token), "application/zip", headers={"Content-Disposition": 'attachment; filename="KindleDash-Kindle.zip"'})
             elif path == "/plugin/manifest":
                 rows = [f"VERSION {plugin_version()}"]
                 rows += [f"FILE {name} {hashlib.md5(p.read_bytes()).hexdigest()} {p.stat().st_size}" for name, p in plugin_files()]

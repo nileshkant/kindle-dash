@@ -88,6 +88,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "habits": [],
     "calendars": [],
     "feeds": [],
+    "news_layout": "page",  # or "single": one story at a time, large enough to read across a room
     "note_title": "",
     "note_text": "",
     "world_clocks": [],
@@ -333,6 +334,7 @@ VALIDATORS: dict[str, Callable[[Any], Any]] = {
     "habits": _items("habit", 12, {"text": (_str(60), ""), "log": (_habit_log, [])}, "text"),
     "calendars": _items("cal", 10, {"name": (_str(40), ""), "url": (_url, "")}, "url"),
     "feeds": _items("feed", 10, {"name": (_str(40), ""), "url": (_url, "")}, "url"),
+    "news_layout": _enum("page", "single"),
     "note_title": _str(60),
     "note_text": _str(2000),
     "world_clocks": _items("tz", 6, {"label": (_str(30), ""), "tz": (_timezone, "")}, "tz"),
